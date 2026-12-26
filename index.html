@@ -55,6 +55,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 .step b{display:block;color:var(--ink);font-size:17px;font-weight:600}
 #more label{display:flex;align-items:center;gap:10px;color:var(--soft)}
 input[type=range]{accent-color:var(--red);width:130px;height:44px}
+#offline{color:var(--lime)}
 #left{color:var(--soft);min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
 #msg{position:fixed;top:16px;inset-inline:16px;margin:auto;width:fit-content;max-width:600px;background:#fff;color:#000;border-radius:8px;padding:10px 16px;text-align:center}
 #edit{width:min(1000px,96vw);max-width:none;height:94dvh;max-height:none;background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}
@@ -82,10 +83,12 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
     <button id="white" aria-pressed="false">خلفية بيضاء</button>
     <button id="flip" aria-pressed="false">قلب المرآة</button>
     <div class="step"><span>أزرار الريموت</span><button id="bindBack"></button><button id="bindPlay"></button></div>
+    <span id="offline" hidden>محفوظ في الجهاز، يعمل بدون إنترنت</span>
     <button id="pages" aria-pressed="false" hidden>صفحات PDF كما هي</button>
   </div>
   <div id="row">
-    <label class="btn">افتح ملف PDF<input id="file" type="file" accept=".pdf,.txt,application/pdf,text/plain"></label>
+    <label class="btn">افتح ملف<input id="file" type="file" accept=".pdf,.docx,.odt,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,text/plain"></label>
+    <button id="paste">الصق نصاً</button>
     <button id="write">عدّل النص</button>
     <button id="play">ابدأ</button>
     <button id="again">أعد الجملة</button>
@@ -116,7 +119,7 @@ const SAMPLE=`هذا نص تجريبي، جرّب عليه الماوس قبل �
 ضع هذا الجهاز بجانب الكاميرا وعلى مستوى عينيك، واجعل عمود النص ضيقاً حتى لا تتحرك عيناك كثيراً.
 التظليل الفسفوري يبيّن لك السطر الذي تقرؤه الآن.
 لتعديل كلمة، اضغط عليها مطولاً أو اضغط «عدّل النص».
-وعندما تكون جاهزاً، افتح ملف PDF من الأسفل وابدأ التصوير.`;
+وعندما تكون جاهزاً، افتح ملف PDF أو Word من الأسفل، أو الصق نصك، وابدأ التصوير.`;
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const s={wpm:110,size:innerWidth<700?38:64,zoom:100,width:70,guide:32,wheel:10,white:false,flip:false,voice:false,band:2,keyBack:'',keyPlay:'',...read('prompter-settings',{})};
@@ -247,7 +250,10 @@ function follow(said){
 }
 function listen(){
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!R)return say('تتبّع الصوت يحتاج متصفح Chrome. استعمل «أعد الجملة» بدلاً منه.',9000);
+  /* Where voice cannot work, Start goes back to plain scrolling. */
+  const off=m=>{hush();s.voice=false;apply();say(m,9000)};
+  if(!R)return off('تتبّع الصوت يحتاج متصفح Chrome. استعمل «أعد الجملة» بدلاً منه.');
+  if(!navigator.onLine)return off('تتبّع الصوت وحده يحتاج إنترنت، والنت مقطوع الآن. استعمل الماوس أو الريموت، وباقي الموقع يعمل عادي.');
   const text=W.map(w=>w.n).join('');
   let fails=0;
   rec=new R();rec.lang=(text.match(/[\u0621-\u064a]/g)||[]).length*2>=text.length?'ar-EG':'en-US';
@@ -265,9 +271,9 @@ function listen(){
   rec.onerror=e=>{
     if(mine!==rec)return;
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){hush();say('اسمح باستعمال الميكروفون ثم اضغط «ابدأ» مرة ثانية. لو لم يظهر طلب السماح، افتح الموقع من متصفح Chrome.',12000)}
-    else if(e.error==='audio-capture'){hush();say('لا يوجد ميكروفون في هذا الجهاز.',9000)}
-    else if(e.error==='language-not-supported'){hush();say('هذا المتصفح لا يفهم العربية. افتح الموقع من متصفح Chrome.',9000)}
-    else if(e.error==='network'&&++fails>2){hush();say('تتبّع الصوت يحتاج إنترنت، والاتصال مقطوع الآن.',9000)}
+    else if(e.error==='audio-capture')off('لا يوجد ميكروفون في هذا الجهاز.')
+    else if(e.error==='language-not-supported')off('هذا المتصفح لا يفهم العربية. افتح الموقع من متصفح Chrome.')
+    else if(e.error==='network'&&++fails>2)off('تتبّع الصوت يحتاج إنترنت، والاتصال مقطوع الآن.')
   };
   /* The browser ends a session after a silence, so it is opened again. */
   rec.onend=()=>{if(mine===rec&&listening)setTimeout(()=>{if(mine===rec&&listening){skip=0;try{mine.start()}catch{}}},200)};
@@ -378,6 +384,14 @@ $('src').addEventListener('input',()=>{size();clearTimeout(store.t);store.t=setT
 $('edit').addEventListener('close',store);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('edit').open)store()});
 on('write',()=>edit());
+/* New text: taken from the clipboard where the browser allows it, otherwise pasted by hand. */
+on('paste',async()=>{
+  let ready=null;try{ready=navigator.clipboard.readText()}catch{}
+  edit(0);$('src').value='';size();
+  const t=await Promise.resolve(ready).catch(()=>'');
+  if(t?.trim()&&$('edit').open&&!$('src').value){$('src').value=t;beforeAt=0;size();store();$('src').setSelectionRange(0,0);$('src').scrollTop=0}
+});
+addEventListener('paste',e=>{const t=e.clipboardData?.getData('text');if($('edit').open||!t?.trim())return;if(listening)hush();stop();setScript(t);say('تم لصق النص. اضغط عليه ليبدأ.')});
 on('undo',()=>{$('src').value=before;size();store();$('src').focus()});
 on('clear',()=>{$('src').value='';size();$('src').focus()});
 on('done',()=>$('edit').close());
@@ -389,12 +403,52 @@ addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
 addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)open(f)});
 
+/* Older Arabic text files are often saved in the Windows encoding. */
+function plain(buf){
+  const b=new Uint8Array(buf);
+  if(b[0]===255&&b[1]===254)return new TextDecoder('utf-16le').decode(b);
+  if(b[0]===254&&b[1]===255)return new TextDecoder('utf-16be').decode(b);
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{return new TextDecoder('windows-1256').decode(b)}
+}
+/* A Word file is a zip with the text in one XML file inside. */
+async function wordText(f){
+  const b=new Uint8Array(await f.arrayBuffer()),v=new DataView(b.buffer),td=new TextDecoder();
+  let e=b.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('not a zip');
+  let p=v.getUint32(e+16,true),xml='';
+  for(let n=v.getUint16(e+10,true);n--;){
+    const len=v.getUint16(p+28,true),name=td.decode(b.subarray(p+46,p+46+len));
+    if(name==='word/document.xml'||name==='content.xml'){
+      const at=v.getUint32(p+42,true),from=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true),raw=b.subarray(from,from+v.getUint32(p+20,true));
+      xml=v.getUint16(p+10,true)===0?td.decode(raw):await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      break;
+    }
+    p+=46+len+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  }
+  const doc=new DOMParser().parseFromString(xml,'application/xml'),out=[''];
+  const skip=new Set(['Fallback','del','moveFrom','annotation','tracked-changes','note']);
+  (function walk(n){
+    for(const c of n.childNodes){
+      const k=c.localName;
+      if(c.nodeType===3){if(n.localName==='t'||/opendocument/.test(n.namespaceURI))out[out.length-1]+=c.data}
+      else if(skip.has(k))continue;
+      else if(k==='br'||k==='cr'||k==='line-break')out.push('');
+      else if(k==='tab'||k==='s')out[out.length-1]+=' ';
+      else{const block=k==='p'||k==='h';if(block)out.push('');walk(c);if(block)out.push('')}
+    }
+  })(doc.getElementsByTagNameNS('*','body')[0]||doc);
+  return out.map(l=>l.replace(/[\u200e\u200f\u202a-\u202e]/g,'').replace(/[ \t\u00a0]+/g,' ').trim()).filter(Boolean).join('\n');
+}
 async function open(f){
   if(listening)hush();stop();
   try{
     if(!/pdf/i.test(f.type+f.name)){
-      if(!f.type.startsWith('text/')&&!/\.txt$/i.test(f.name))return say('هذا النوع غير مدعوم. افتح ملف PDF أو TXT.');
-      const t=await f.text();if(!t.trim())return say('الملف فارغ.');
+      const kind=(f.name.match(/\.(\w+)$/)||[])[1]?.toLowerCase();let t;
+      if(kind==='doc'||kind==='rtf'||kind==='pages')return say('هذا النوع من ملفات Word القديمة غير مدعوم. احفظه بصيغة DOCX أو PDF، أو انسخ النص والصقه.',10000);
+      if(kind==='docx'||kind==='odt'||/wordprocessingml|opendocument\.text/.test(f.type))t=await wordText(f);
+      else if(f.type.startsWith('text/')||/^(txt|md)$/.test(kind))t=plain(await f.arrayBuffer());
+      else return say('هذا النوع غير مدعوم. افتح ملف PDF أو Word أو TXT، أو الصق النص.',9000);
+      if(!t.trim())return say('الملف فارغ أو لا يحتوي على نص.');
       pdf=null;setScript(t);return say('تم فتح الملف. اضغط على النص ليبدأ.');
     }
     say('جاري فتح الملف…',0);
@@ -560,7 +614,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(playing|
 showText(read('prompter-pos',0));
 document.fonts?.ready.then(()=>measure());
 requestAnimationFrame(t=>{last=t;frame(t)});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* Tells the reader once everything is saved on the device. */
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+  navigator.storage?.persist?.().catch(()=>{});
+  $('offline').hidden=false;
+  if(!read('prompter-offline',false)){keep('prompter-offline',true);say('الموقع محفوظ في جهازك الآن ويعمل بدون إنترنت.')}
+}).catch(()=>{});
 }
 </script>
 </body>
