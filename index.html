@@ -29,7 +29,7 @@ body{margin:0;background:var(--stage);color:var(--ink);font:500 16px/1.5 "IBM Pl
 #text p,#copy p{margin:0 0 .3em;white-space:pre-wrap}
 #text p:last-child,#copy p:last-child{margin:0}
 #text .up,#copy .up{font-weight:600;font-size:1.18em;line-height:0}#text .up{color:#ffb84d}
-#text .low,#copy .low{font-weight:400;font-size:.84em;line-height:0}#text .low{color:#8fb8d8}
+#text .low,#copy .low{font-weight:400;font-size:.84em;line-height:0}#text .low{color:#5aa9ff}
 #text .cue,#copy .cue{font-weight:400;font-size:.42em;line-height:0;vertical-align:.25em;opacity:.75}
 #lens{position:absolute;overflow:hidden;border-radius:8px;background:var(--lime);color:#000;pointer-events:none}
 #copy{position:absolute;top:0;will-change:transform;overflow-wrap:break-word}
@@ -68,7 +68,7 @@ a.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .step span{min-width:84px;text-align:center;line-height:1.25;font-size:14px;color:var(--soft)}
 .step #bindBack,.step #bindPlay{font-size:16px;padding:0 14px}
 .step b{display:block;color:var(--ink);font-size:17px;font-weight:600}
-#tones p{margin:0;color:var(--soft)}#tones b{color:#ffb84d}#tones i{font-style:normal;color:#8fb8d8}
+#tones p{margin:0;color:var(--soft)}#tones b{color:#ffb84d}#tones i{font-style:normal;color:#5aa9ff}
 #more label{display:flex;align-items:center;gap:10px;color:var(--soft)}
 input[type=range]{accent-color:var(--red);width:130px;height:44px}
 #offline{color:var(--lime)}
@@ -247,6 +247,27 @@ const set=t=>new Set(t.split(' ').map(norm));
 const LOUD=set('هل كيف لماذا ليش علاش شنو متى وين أين أهم أكبر أعظم أخطر أفضل أقوى أسوأ أغرب أكثر أول آخر فقط أبدا مستحيل ممنوع لازم انتبه انتبهوا احذر ركز المفاجأة الحقيقة السر السبب لا تنسوا مليون مليار ألف'),SOFT=set('طبعا مثلا تقريبا ربما يمكن يعني بالمناسبة عموما غالبا');
 LOUD.delete('لا');
 const HEAD=/^(المشهد|مشهد|الفصل|فصل|المقدمة|مقدمة|الخاتمة|خاتمة|العنوان|عنوان|الحلقة|الجزء|القسم|الفقرة)(?=$|[\s:،.])/;
+/* Delivery directions, as voice tools write them, say how the next words sound. */
+const CALM=/^\[(calm|soft|quiet|whisper|gentle|slow|sad|serious|sigh|myster|suspense|nostalg|melanchol|tired|هاد|هدوء|بهدوء|همس|حزين|حزن|واطي|جاد)/i,HIGH=/^\[(excit|shout|yell|angry|surpris|loud|happy|enthus|dramatic|energetic|shock|متحمس|حماس|غاضب|غضب|متفاجئ|عالي)/i;
+const PAUSE=/(…|\.{2,})["'»”]?$/,BREAK=/[.،,؛:!؟?…]["'»”)]?$/;
+function soften(ws){
+  const low=i=>{if(ws[i]&&!ws[i].cue&&!ws[i].tone)ws[i].tone='~'};
+  ws.forEach((w,i)=>{
+    /* The voice drops into a pause: the last two words before "...". */
+    if(!w.cue&&PAUSE.test(w.t)){low(i);if(i&&!BREAK.test(ws[i-1].t))low(i-1)}
+    if(!w.cue||!(CALM.test(w.t)||HIGH.test(w.t)))return;
+    let end=i+1;while(end<ws.length&&!ws[end].cue)end++;
+    const part=ws.slice(i+1,end);
+    if(HIGH.test(w.t)){if(part.length&&!part.some(x=>x.tone==='*'))part[part.length-1].tone='*';return}
+    if(part.some(x=>x.tone==='~'||PAUSE.test(x.t)))return;
+    /* First phrase that is not just "he said:", up to its last three words. */
+    for(let a=0;a<part.length;){
+      let b=a;while(b<part.length-1&&!BREAK.test(part[b].t))b++;
+      if(!/:$/.test(part[b].t)&&part.slice(a,b+1).some(x=>!x.tone)){for(let j=Math.max(a,b-2);j<=b;j++)low(i+1+j);break}
+      a=b+1;
+    }
+  });
+}
 function guess(t){
   const lines=parse(t);
   lines.forEach((l,k)=>{
@@ -264,6 +285,7 @@ function guess(t){
     });
     /* A bracket or quote that never closes marks nothing. */
     if(inside)l.words.forEach(w=>{if(w.tone===inside)w.tone=''});
+    if(!l.title)soften(l.words);
   });
   return write(lines);
 }
@@ -748,6 +770,12 @@ async function showPages(share=0){
 
 addEventListener('resize',()=>measure());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(playing||listening))awake()});
+/* Once: a saved script that has loud words but no soft ones gets the soft ones; every mark already there stays. */
+if(read('prompter-rules',1)<2){
+  keep('prompter-rules',2);
+  const ls=parse(script),ws=ls.flatMap(l=>l.title?[]:l.words);
+  if(s.auto&&ws.some(w=>w.tone==='*')&&!ws.some(w=>w.tone==='~')){ls.forEach(l=>{if(!l.title){const had=l.words.map(w=>w.tone);soften(l.words);l.words.forEach((w,i)=>{if(w.tone==='*')w.tone=had[i]})}});script=write(ls);keep('prompter-script',script)}
+}
 showText(read('prompter-pos',0));
 receive();
 document.fonts?.ready.then(()=>measure());
