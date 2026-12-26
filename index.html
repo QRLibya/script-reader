@@ -26,15 +26,22 @@ body{margin:0;background:var(--stage);color:var(--ink);font:500 16px/1.5 "IBM Pl
 #stage.flip{transform:scaleX(-1)}
 .idle #stage{cursor:none}
 #text{position:absolute;top:0;inset-inline:0;margin-inline:auto;will-change:transform;overflow-wrap:break-word}
-#text p{margin:0 0 .3em;white-space:pre-wrap}
-#text p:last-child{margin:0}
-#text .up{font-weight:600;font-size:1.18em;line-height:0;color:#ffb84d}
-#text .low{font-weight:400;font-size:.84em;line-height:0;color:#8fb8d8}
-#stage.white .up{color:#b32400}#stage.white .low{color:#4a6a85}
-#text p.title{font-weight:600;text-align:center;text-decoration:underline 3px;text-underline-offset:.3em}
+#text p,#copy p{margin:0 0 .3em;white-space:pre-wrap}
+#text p:last-child,#copy p:last-child{margin:0}
+#text .up,#copy .up{font-weight:600;font-size:1.18em;line-height:0}#text .up{color:#ffb84d}
+#text .low,#copy .low{font-weight:400;font-size:.84em;line-height:0}#text .low{color:#8fb8d8}
+#text .cue,#copy .cue{font-weight:400;font-size:.42em;line-height:0;vertical-align:.25em;opacity:.75}
+#lens{position:absolute;overflow:hidden;border-radius:8px;background:var(--lime);color:#000;pointer-events:none}
+#copy{position:absolute;top:0;will-change:transform;overflow-wrap:break-word}
+#copy .up,#copy .low{color:#fff;background:linear-gradient(var(--pill),var(--pill)) 0 100%/100% 85% no-repeat}
+#copy .up{--pill:#d3122a}
+#copy .low{--pill:#123a9c}
+#copy .here{text-decoration:underline 4px;text-underline-offset:.2em}
+#stage.white #text .up{color:#b32400}#stage.white #text .low{color:#4a6a85}
+#text p.title,#copy p.title{font-weight:600;text-align:center;text-decoration:underline 3px;text-underline-offset:.3em}
 #stage.toning{cursor:pointer}
 #text .here{color:var(--lime)}
-#stage.white .here{color:inherit;text-decoration:underline 4px;text-underline-offset:.2em}
+#stage.white #text .here{color:inherit;text-decoration:underline 4px;text-underline-offset:.2em}
 #text canvas{display:block;width:100%;margin-bottom:12px;background:#fff}
 #stage:not(.white) canvas{filter:invert(1)}
 /* A highlighter over the reading line: the first layer turns white-on-black into black-on-white, the second colours it. */
@@ -82,7 +89,7 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
 </style>
 </head>
 <body>
-<div id="stage"><div id="text"></div><div id="mark"></div><div id="tint"></div></div>
+<div id="stage"><div id="text"></div><div id="mark"></div><div id="tint"></div><div id="lens" aria-hidden="true"><div id="copy"></div></div></div>
 
 <div id="bar">
   <div id="tones" hidden>
@@ -122,12 +129,12 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
 <dialog id="edit" aria-labelledby="eh">
   <div id="tools"><h1 id="eh">تعديل النص</h1><span id="size"></span><button id="undo">تراجع عن التعديل</button><button id="clear">امسح الكل</button><button id="done">تم</button></div>
   <textarea id="src" dir="auto" aria-label="نص السكريبت" placeholder="اكتب السكريبت أو الصقه هنا"></textarea>
-  <p id="signs">‏*كلمة* صوت عالٍ، ‏~كلمة~ صوت واطي، وسطر يبدأ بـ # هو عنوان.</p>
+  <p id="signs">‏*كلمة* صوت عالٍ، ‏~كلمة~ صوت واطي، وسطر يبدأ بـ # هو عنوان، و‏[كلمة] تعليمة أداء ما تنقرا.</p>
 </dialog>
 
 <script>
 {
-const $=i=>document.getElementById(i),stage=$('stage'),box=$('text'),root=document.documentElement;
+const $=i=>document.getElementById(i),stage=$('stage'),box=$('text'),copy=$('copy'),root=document.documentElement;
 const SAMPLE=`# كيف تستعمل قارئ السكريبت
 هذا نص تجريبي، جرّب عليه الماوس قبل أن تفتح ملفك.
 حرّك عجلة الماوس لأسفل فيمشي النص، وحرّكها لأعلى فيرجع.
@@ -150,7 +157,7 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 function say(t,ms=6000){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(say.t);if(ms)say.t=setTimeout(()=>$('msg').hidden=true,ms)}
 /* The script is plain text with three signs: *loud*, ~soft~, and "# " before a title. */
 const tokens=t=>[...t.matchAll(/^[ \t]*#+[ \t]+|\S+/gm)].filter(m=>!/^[ \t]*#+[ \t]+$/.test(m[0]));
-const count=t=>Math.max(1,tokens(t).length);
+const count=t=>Math.max(1,tokens(t.replace(/[*~]?\[[^\]\n]{1,40}\][*~]?/g,' ')).length);
 function parse(t){
   return t.split(/\n+/).filter(l=>l.trim()).map(l=>{
     const title=/^\s*#+\s+\S/.test(l);
@@ -173,6 +180,12 @@ function parse(t){
       w+=c;
     }
     end();
+    /* [excited] and the like tell the reader how to say it: shown small, never read, timed or marked. */
+    words.forEach((w,i)=>{
+      if(w.cue||w.t[0]!=='[')return;
+      const z=words.slice(i,i+5).findIndex(x=>/\]$/.test(x.t));
+      if(z>=0)for(let j=i;j<=i+z;j++){words[j].cue=true;words[j].tone=''}
+    });
     return{title,words};
   }).filter(l=>l.words.length);
 }
@@ -184,7 +197,9 @@ const write=lines=>lines.map(({title,words})=>{
 
 /* Layout: position is kept as a share of the script, so resizing never loses the reader's place. */
 function measure(share=pos/max){
-  const line=paged?0:s.size*1.55;
+  const line=paged?0:s.size*1.55,lens=$('lens');
+  lens.style.top=stage.clientHeight*s.guide/100-line/2+'px';
+  copy.style.width=box.offsetWidth+'px';copy.style.left=box.offsetLeft-lens.offsetLeft+'px';
   max=Math.max(1,box.offsetHeight-line);
   if(!paged)for(const w of W)w.y=w.e.offsetTop+w.e.offsetHeight/2-line/2;
   pos=want=clamp(share*max,0,max);drawn=-1;
@@ -196,9 +211,12 @@ function apply(share){
   else{box.style.width=`min(${s.width}%, 100% - 64px)`;box.style.marginInline='auto'}
   const tall=paged?innerWidth*s.zoom/100*.04:s.size*1.55;
   for(const i of['mark','tint']){
-    const m=$(i);m.hidden=!s.band;m.style.top=`calc(${s.guide}% - ${tall/2}px)`;m.style.height=tall*s.band+(s.band>1&&!paged?s.size*.3:0)+'px';
+    const m=$(i);m.hidden=!s.band||!paged;m.style.top=`calc(${s.guide}% - ${tall/2}px)`;m.style.height=tall*s.band+(s.band>1&&!paged?s.size*.3:0)+'px';
     m.style.width=paged?'100%':`min(${s.width}% + ${s.size*.6}px, 100%)`;
   }
+  const lens=$('lens');lens.hidden=!s.band||paged;
+  lens.style.width=$('tint').style.width;lens.style.height=$('tint').style.height;lens.style.insetInline='0';lens.style.marginInline='auto';
+  copy.style.fontSize=box.style.fontSize;copy.style.lineHeight=1.55;
   $('band').textContent='التظليل: '+['بدون','سطر','سطرين'][s.band];
   $('wpm').textContent=s.wpm;$('px').textContent=paged?s.zoom+'%':s.size;
   for(const k of['width','guide','wheel'])$(k).value=s[k];
@@ -211,14 +229,16 @@ function apply(share){
 /* Every word knows its line and its sentence, for repeating a sentence and for following the voice. */
 let W=[],S=[];
 const norm=w=>w.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[^\p{L}\p{N}]/gu,'');
+/* Direction follows the spoken words, so a line that opens with [excited] still runs right to left. */
+function side(l){const t=l.words.filter(w=>!w.cue).map(w=>w.t).join('');return(t.match(/[\u0621-\u064a]/g)||[]).length*2>=(t.match(/[a-z]/gi)||[]).length?'rtl':'ltr'}
 function fill(p,line){
   let fresh=true;
   p.classList.toggle('title',line.title);
   line.words.forEach((x,i)=>{
     if(i)p.append(' ');
-    const e=document.createElement('span'),t=x.t;e.textContent=t;e.className={'*':'up','~':'low'}[x.tone]||'';p.append(e);
+    const e=document.createElement('span'),t=x.t;e.textContent=t;e.className=x.cue?'cue':{'*':'up','~':'low'}[x.tone]||'';p.append(e);
     if(fresh)S.push(W.length);
-    W.push({e,n:norm(t),s:S.length-1,y:0});
+    W.push({e,cue:x.cue,n:x.cue?'':norm(t),s:S.length-1,y:0});
     fresh=/[.!?؟؛…][)"'»”]*$/.test(t)&&!/^\d+[.]$/.test(t);
   });
 }
@@ -230,11 +250,11 @@ const HEAD=/^(المشهد|مشهد|الفصل|فصل|المقدمة|مقدمة|
 function guess(t){
   const lines=parse(t);
   lines.forEach((l,k)=>{
-    const text=l.words.map(w=>w.t).join(' '),n=l.words.length,open=!/[.،,؛!…]$/.test(text);
+    const said=l.words.filter(w=>!w.cue),text=said.map(w=>w.t).join(' '),n=said.length,open=!/[.،,؛!…]$/.test(text);
     l.title=n<=10&&open&&lines.length>1&&(k===0?!/^(السلام|مرحبا|أهلا|اهلا)/.test(text):HEAD.test(text));
     let last=-9,inside='';
     l.words.forEach((w,i)=>{
-      w.tone='';if(l.title)return;
+      w.tone='';if(l.title||w.cue)return;
       const x=norm(w.t),bare=x.replace(/^[وف](?=.{3})/,''),has=m=>m.has(x)||m.has(bare);
       if(/^[(\[]/.test(w.t))inside='~';else if(/^[«"“]/.test(w.t)&&!inside)inside='*';
       if(inside){w.tone=inside;if(inside==='*')last=i;if((inside==='~'?/[)\]]/:/[»"”]\S?$/).test(w.t.slice(1)))inside='';return}
@@ -248,11 +268,13 @@ function guess(t){
   return write(lines);
 }
 const marked=t=>parse(t).some(l=>l.title||l.words.some(w=>w.tone));
-const fresh=t=>setScript(s.auto&&!marked(t)?guess(t):t);
+const fresh=(t,u=t.replace(/\](?=[\p{L}\p{N}])/gu,'] '))=>setScript(s.auto&&!marked(u)?guess(u):u);
 const wordAt=y=>{let i=0;while(i+1<W.length&&W[i+1].y<=y+s.size*.6)i++;return i};
 function showText(share=0){
   paged=false;W=[];S=[];ptr=null;words=count(script);
-  box.replaceChildren(...parse(script).map(l=>{const p=document.createElement('p');p.dir='auto';fill(p,l);return p}));
+  box.replaceChildren(...parse(script).map(l=>{const p=document.createElement('p');p.dir=side(l);fill(p,l);return p}));
+  copy.replaceChildren(...[...box.children].map(c=>c.cloneNode(true)));
+  copy.querySelectorAll('span').forEach((e,i)=>W[i].c=e);
   apply(share);
 }
 
@@ -269,6 +291,7 @@ function frame(t){
     drawn=pos;
     const line=paged?0:s.size*1.55/2;
     box.style.transform=`translate3d(0,${stage.clientHeight*s.guide/100-line-pos}px,0)`;
+    if(!paged)copy.style.transform=`translate3d(0,${-pos}px,0)`;
     const sec=Math.round((max-pos)/speed());
     $('left').textContent=`باقي ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
   }
@@ -291,8 +314,8 @@ function back(){
     backTo=now-backAt<2500?Math.max(0,backTo-1):W[ptr??wordAt(want)].s;
     const from=S[backTo],to=S[backTo+1]??W.length;
     go(W[from].y);ptr=from;
-    W.forEach((w,i)=>w.e.classList.toggle('here',i>=from&&i<to));
-    clearTimeout(back.t);back.t=setTimeout(()=>W.forEach(w=>w.e.classList.remove('here')),2000);
+    W.forEach((w,i)=>[w.e,w.c].forEach(e=>e.classList.toggle('here',i>=from&&i<to)));
+    clearTimeout(back.t);back.t=setTimeout(()=>W.forEach(w=>[w.e,w.c].forEach(e=>e.classList.remove('here'))),2000);
   }
   backAt=now;hold=now+1200;deaf=now+500;skip=Infinity;
 }
@@ -315,6 +338,7 @@ function follow(said){
     if(!same(h.length-1,j))continue;
     let a=h.length-1,b=j,score=0,miss=0;
     while(a>=0&&b>=0&&miss<=2){
+      if(!W[b].n){b--;continue}
       if(same(a,b)){score+=worth(a);a--;b--}
       else{miss++;if(same(a-1,b))a--;else if(same(a,b-1))b--;else{a--;b--}}
     }
@@ -434,7 +458,7 @@ function retone(f){
 const whole=lines=>lines.flatMap(l=>l.words);
 function tapWord(e){
   const i=W.findIndex(w=>w.e===document.elementFromPoint(e.clientX,e.clientY));
-  if(i>=0)retone(lines=>{const w=whole(lines)[i];w.tone={'':'*','*':'~','~':''}[w.tone]});
+  if(i>=0&&!W[i].cue)retone(lines=>{const w=whole(lines)[i];w.tone={'':'*','*':'~','~':''}[w.tone]});
 }
 on('tone',()=>tones(!toning));on('mark-done',()=>tones(false));
 on('mark-auto',()=>{retone(lines=>{const g=parse(guess(write(lines.map(l=>({title:false,words:l.words.map(w=>({t:w.t,tone:''}))})))));lines.splice(0,lines.length,...g)});say('تم التعليم. صحّح أي كلمة بالضغط عليها.')});
@@ -469,7 +493,7 @@ for(const k of['width','guide','wheel'])$(k).addEventListener('input',()=>{s[k]=
 /* Editing saves by itself, and the reader stays at the same words afterwards. */
 let before='',beforeAt=0,pasted=false;
 const list=t=>tokens(t).map(m=>m[0]);
-function size(){const n=list($('src').value).length,sec=Math.round(n/s.wpm*60);$('size').textContent=`${n} كلمة، حوالي ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')} دقيقة`}
+function size(){const n=$('src').value.trim()?count($('src').value):0,sec=Math.round(n/s.wpm*60);$('size').textContent=`${n} كلمة، حوالي ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')} دقيقة`}
 const lineStart=()=>{const y=W[wordAt(want)]?.y;return Math.max(0,W.findIndex(w=>Math.abs(w.y-y)<s.size*.3))};
 function edit(at=paged?0:ptr??lineStart()){
   if(listening)hush();stop();
