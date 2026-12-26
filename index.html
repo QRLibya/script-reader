@@ -16,7 +16,7 @@
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:500;font-display:swap;src:url(fonts/arabic-500.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;font-display:swap;src:url(fonts/latin-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+2212}
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;font-display:swap;src:url(fonts/arabic-600.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
-:root{color-scheme:dark;--stage:#000;--ink:#fff;--bar:#1c1b1a;--line:#3b3937;--soft:#b9b4ae;--red:#ff4634;--lime:#d2ff00}
+:root{color-scheme:dark;--stage:#000;--ink:#fff;--bar:#1c1b1a;--line:#3b3937;--soft:#b9b4ae;--red:#ff4634;--band:#d3122a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -28,31 +28,23 @@ body{margin:0;background:var(--stage);color:var(--ink);font:500 16px/1.5 "IBM Pl
 #text{position:absolute;top:0;inset-inline:0;margin-inline:auto;will-change:transform;overflow-wrap:break-word}
 #text p,#copy p{margin:0 0 .3em;white-space:pre-wrap}
 #text p:last-child,#copy p:last-child{margin:0}
-#text .up,#copy .up{font-weight:600;font-size:1.18em;line-height:0}#text .up{color:#ffb84d}
-#text .low,#copy .low{font-weight:400;font-size:.84em;line-height:0}#text .low{color:#5aa9ff}
-#text .cue,#copy .cue{font-weight:400;font-size:.42em;line-height:0;vertical-align:.25em;opacity:.75}
-#lens{position:absolute;overflow:hidden;border-radius:8px;background:var(--lime);color:#000;pointer-events:none}
+#text .cue,#copy .cue{font-weight:400;font-size:.42em;line-height:0;vertical-align:.25em;opacity:.8}
+#lens{position:absolute;overflow:hidden;border-radius:8px;background:var(--band);color:#fff;pointer-events:none}
 #copy{position:absolute;top:0;will-change:transform;overflow-wrap:break-word}
-#copy .up,#copy .low{color:#fff;background:linear-gradient(var(--pill),var(--pill)) 0 100%/100% 85% no-repeat}
-#copy .up{--pill:#d3122a}
-#copy .low{--pill:#123a9c}
 #copy .here{text-decoration:underline 4px;text-underline-offset:.2em}
-#stage.white #text .up{color:#b32400}#stage.white #text .low{color:#4a6a85}
-#text p.title,#copy p.title{font-weight:600;text-align:center;text-decoration:underline 3px;text-underline-offset:.3em}
-#stage.toning{cursor:pointer}
-#text .here{color:var(--lime)}
+#text .here{color:#ff7a70}
 #stage.white #text .here{color:inherit;text-decoration:underline 4px;text-underline-offset:.2em}
 #text canvas{display:block;width:100%;margin-bottom:12px;background:#fff}
 #stage:not(.white) canvas{filter:invert(1)}
-/* A highlighter over the reading line: the first layer turns white-on-black into black-on-white, the second colours it. */
+/* The band over scanned pages, made by blending: red behind, letters white. */
 #mark{position:absolute;inset-inline:0;margin-inline:auto;pointer-events:none;border-radius:8px}
 #mark{mix-blend-mode:difference;background:#fff}
-#tint{position:absolute;inset-inline:0;margin-inline:auto;pointer-events:none;border-radius:8px;mix-blend-mode:multiply;background:var(--lime)}
-#stage.white #mark{display:none}
+#tint{position:absolute;inset-inline:0;margin-inline:auto;pointer-events:none;border-radius:8px;mix-blend-mode:screen;background:var(--band)}
+#stage:not(.white) #mark{display:none}
 #bar{position:fixed;inset-inline:0;bottom:0;background:var(--bar);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));transition:transform .25s,opacity .25s}
 .idle #bar{transform:translateY(100%);opacity:0;visibility:hidden}
-#row,#more,#tones{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center;max-width:1240px;margin:auto}
-#more,#tones{padding-bottom:12px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+#row,#more{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center;max-width:1240px;margin:auto}
+#more{padding-bottom:12px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 button,label.btn{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 button:hover,label.btn:hover{background:#302e2c}
 button:focus-visible,label.btn:focus-within,textarea:focus-visible,input[type=range]:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -60,18 +52,15 @@ button[aria-pressed=true]{background:#fff;color:#000}
 #play{background:var(--red);border-color:var(--red);color:#000;font-weight:600;min-width:96px}
 label.btn{background:#fff;color:#000;border-color:#fff}label.btn:hover{background:#ddd}
 label.btn input{position:absolute;opacity:0;width:1px;height:1px}
-a.btn{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;display:inline-flex;align-items:center}
-a.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#smart{border-color:var(--lime);color:var(--lime)}
 .step{display:flex;align-items:center;gap:4px}
 .step button{font-size:22px;padding:0}
 .step span{min-width:84px;text-align:center;line-height:1.25;font-size:14px;color:var(--soft)}
 .step #bindBack,.step #bindPlay{font-size:16px;padding:0 14px}
 .step b{display:block;color:var(--ink);font-size:17px;font-weight:600}
-#tones p{margin:0;color:var(--soft)}#tones b{color:#ffb84d}#tones i{font-style:normal;color:#5aa9ff}
+
 #more label{display:flex;align-items:center;gap:10px;color:var(--soft)}
 input[type=range]{accent-color:var(--red);width:130px;height:44px}
-#offline{color:var(--lime)}
+#offline{color:var(--soft)}
 #left{color:var(--soft);min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
 #msg{position:fixed;top:16px;inset-inline:16px;margin:auto;width:fit-content;max-width:600px;background:#fff;color:#000;border-radius:8px;padding:10px 16px;text-align:center}
 #edit{width:min(1000px,96vw);max-width:none;height:94dvh;max-height:none;background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}
@@ -92,16 +81,11 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
 <div id="stage"><div id="text"></div><div id="mark"></div><div id="tint"></div><div id="lens" aria-hidden="true"><div id="copy"></div></div></div>
 
 <div id="bar">
-  <div id="tones" hidden>
-    <p>اضغط على الكلمة: مرة <b>تعلّي صوتك</b>، ومرتين <i>توطّي</i>، والثالثة عادي.</p>
-    <a class="btn" id="smart" href="https://claude.ai/artifact/3DuwrddLA92PVVGZARWpAy" target="_blank" rel="noopener">فرز ذكي يفهم المعنى (نت)</a><button id="mark-auto">علّم تلقائياً</button><button id="mark-none">امسح العلامات</button><button id="mark-title">السطر عنوان / عادي</button><button id="mark-done">تم</button>
-  </div>
   <div id="more" hidden>
     <label>عرض النص <input id="width" type="range" min="30" max="100"></label>
     <label>خط القراءة <input id="guide" type="range" min="10" max="70"></label>
     <label>قوة العجلة <input id="wheel" type="range" min="3" max="30"></label>
     <button id="band"></button>
-    <button id="auto" aria-pressed="true">تعليم النبرة تلقائي</button>
     <button id="white" aria-pressed="false">خلفية بيضاء</button>
     <button id="flip" aria-pressed="false">قلب المرآة</button>
     <div class="step"><span>أزرار الريموت</span><button id="bindBack"></button><button id="bindPlay"></button></div>
@@ -110,7 +94,6 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
   </div>
   <div id="row">
     <label class="btn">افتح ملف<input id="file" type="file" accept=".pdf,.docx,.odt,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,text/plain"></label>
-    <button id="tone" aria-pressed="false">النبرة</button>
     <button id="paste">الصق نصاً</button>
     <button id="write">عدّل النص</button>
     <button id="play">ابدأ</button>
@@ -129,72 +112,46 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
 <dialog id="edit" aria-labelledby="eh">
   <div id="tools"><h1 id="eh">تعديل النص</h1><span id="size"></span><button id="undo">تراجع عن التعديل</button><button id="clear">امسح الكل</button><button id="done">تم</button></div>
   <textarea id="src" dir="auto" aria-label="نص السكريبت" placeholder="اكتب السكريبت أو الصقه هنا"></textarea>
-  <p id="signs">‏*كلمة* صوت عالٍ، ‏~كلمة~ صوت واطي، وسطر يبدأ بـ # هو عنوان، و‏[كلمة] تعليمة أداء ما تنقرا.</p>
+  <p id="signs">الكلام بين قوسين مربعين، زي ‏[كلمة]، تعليمة أداء تظهر صغيرة وما تنقرا.</p>
 </dialog>
 
 <script>
 {
 const $=i=>document.getElementById(i),stage=$('stage'),box=$('text'),copy=$('copy'),root=document.documentElement;
-const SAMPLE=`# كيف تستعمل قارئ السكريبت
-هذا نص تجريبي، جرّب عليه الماوس قبل أن تفتح ملفك.
+const SAMPLE=`هذا نص تجريبي، جرّب عليه الماوس قبل أن تفتح ملفك.
 حرّك عجلة الماوس لأسفل فيمشي النص، وحرّكها لأعلى فيرجع.
 اضغط بالزر الأيسر ليمشي النص وحده، واضغط مرة ثانية ليتوقف.
 إذا أخطأت، اضغط بالزر الأيمن أو Page Up فترجع إلى بداية الجملة. اضغط مرة أخرى لترجع إلى الجملة التي قبلها.
-الكلمة *الكبيرة البرتقالية* تعلّي فيها صوتك، والكلمة ~الصغيرة الزرقاء~ توطّي فيها. غيّرها من زر «النبرة».
 وإذا شغّلت «تتبّع الصوت» فالنص يمشي مع كلامك، ويرجع وحده عندما تعيد الجملة.
 ضع هذا الجهاز بجانب الكاميرا وعلى مستوى عينيك، واجعل عمود النص ضيقاً حتى لا تتحرك عيناك كثيراً.
-التظليل الفسفوري يبيّن لك السطر الذي تقرؤه الآن.
+التظليل الأحمر يبيّن لك السطر الذي تقرؤه الآن.
 لتعديل كلمة، اضغط عليها مطولاً أو اضغط «عدّل النص».
 وعندما تكون جاهزاً، افتح ملف PDF أو Word من الأسفل، أو الصق نصك، وابدأ التصوير.`;
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const s={wpm:110,size:innerWidth<700?38:64,zoom:100,width:70,guide:32,wheel:10,white:false,flip:false,voice:false,band:2,auto:true,keyBack:'',keyPlay:'',...read('prompter-settings',{})};
+const s={wpm:110,size:innerWidth<700?38:64,zoom:100,width:70,guide:32,wheel:10,white:false,flip:false,voice:false,band:2,keyBack:'',keyPlay:'',...read('prompter-settings',{})};
 const MOST=30; /* a whole book does not fit in a tablet's memory */
 let script=read('prompter-script',null)??SAMPLE,pdf=null,paged=false,words=1;
 let pos=0,want=0,max=1,playing=false,last=0,drawn=-1,hideAt=0,lock=null,hold=0,ptr=null;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 function say(t,ms=6000){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(say.t);if(ms)say.t=setTimeout(()=>$('msg').hidden=true,ms)}
-/* The script is plain text with three signs: *loud*, ~soft~, and "# " before a title. */
-const tokens=t=>[...t.matchAll(/^[ \t]*#+[ \t]+|\S+/gm)].filter(m=>!/^[ \t]*#+[ \t]+$/.test(m[0]));
-const count=t=>Math.max(1,tokens(t.replace(/[*~]?\[[^\]\n]{1,40}\][*~]?/g,' ')).length);
+const tokens=t=>[...t.matchAll(/\S+/g)];
+const count=t=>Math.max(1,tokens(t.replace(/\[[^\]\n]{1,40}\]/g,' ')).length);
 function parse(t){
   return t.split(/\n+/).filter(l=>l.trim()).map(l=>{
-    const title=/^\s*#+\s+\S/.test(l);
-    l=l.replace(title?/^\s*#+\s+/:/^\s+/,'').trim();
-    if(!/^\S*\*\S*$/.test(l)||/^\*.+\*$/.test(l))l=l.replace(/\*\*+/g,'*');
-    const letter=c=>/[\p{L}\p{N}]/u.test(c||''),sign=i=>/[*~]/.test(l[i])&&!(letter(l[i-1])&&letter(l[i+1]))&&!(/\s/.test(l[i-1]||' ')&&/\s/.test(l[i+1]||' '));
-    const live={'*':0,'~':0};for(let i=0;i<l.length;i++)if(sign(i))live[l[i]]++;
-    for(const c in live)live[c]=live[c]%2===0;
-    let on='',words=[],w='',tone='';
-    const end=()=>{if(w)words.push({t:w,tone});w='';tone=on};
-    for(let i=0;i<l.length;i++){
-      const c=l[i];
-      if(/\s/.test(c)){end();continue}
-      if(live[c]&&sign(i)&&(on===c?/\S/.test(l[i-1]||' '):!on&&/\S/.test(l[i+1]||' '))){
-        on=on===c?'':c;if(on&&!/[\p{L}\p{N}]/u.test(w))tone=on;
-        if(!w&&!on&&words.length&&/\s/.test(l[i+1]||' ')&&/\s/.test(l[i-1]))words[words.length-1].t+=c;
-        continue;
-      }
-      if(!w)tone=on;
-      w+=c;
-    }
-    end();
-    /* [excited] and the like tell the reader how to say it: shown small, never read, timed or marked. */
+    const words=l.trim().split(/\s+/).map(t=>({t}));
+    /* [excited] and the like tell the reader how to say it: shown small, never read or timed. */
     words.forEach((w,i)=>{
       if(w.cue||w.t[0]!=='[')return;
       const z=words.slice(i,i+5).findIndex(x=>/\]$/.test(x.t));
-      if(z>=0)for(let j=i;j<=i+z;j++){words[j].cue=true;words[j].tone=''}
+      if(z>=0)for(let j=i;j<=i+z;j++)words[j].cue=true;
     });
-    return{title,words};
-  }).filter(l=>l.words.length);
+    return{words};
+  });
 }
-const write=lines=>lines.map(({title,words})=>{
-  let o=title?'# ':'';
-  words.forEach((w,i)=>{const a=words[i-1]?.tone||'',b=words[i+1]?.tone||'';o+=(i?' ':'')+(w.tone&&a!==w.tone?w.tone:'')+w.t+(w.tone&&b!==w.tone?w.tone:'')});
-  return o;
-}).join('\n');
-
+/* Emphasis signs that chat apps add (*word*, ~word~, # title) are not part of the speech. */
+const clean=t=>t.replace(/^[ \t]*#+[ \t]+/gm,'').replace(/\*\*+/g,'*').replace(/(^|[^\p{L}\p{N}*~])([*~])(?=\S)([^*~\n]*?\S)\2(?![\p{L}\p{N}])/gmu,'$1$3').replace(/\](?=[\p{L}\p{N}])/gu,'] ');
 /* Layout: position is kept as a share of the script, so resizing never loses the reader's place. */
 function measure(share=pos/max){
   const line=paged?0:s.size*1.55,lens=$('lens');
@@ -220,9 +177,9 @@ function apply(share){
   $('band').textContent='التظليل: '+['بدون','سطر','سطرين'][s.band];
   $('wpm').textContent=s.wpm;$('px').textContent=paged?s.zoom+'%':s.size;
   for(const k of['width','guide','wheel'])$(k).value=s[k];
-  for(const k of['white','flip','auto'])$(k).setAttribute('aria-pressed',s[k]);
+  for(const k of['white','flip'])$(k).setAttribute('aria-pressed',s[k]);
   $('width').disabled=paged;
-  label();$('voice').setAttribute('aria-pressed',s.voice);$('voice').disabled=$('tone').disabled=paged;
+  label();$('voice').setAttribute('aria-pressed',s.voice);$('voice').disabled=paged;
   $('pages').hidden=!pdf;$('pages').setAttribute('aria-pressed',paged);
   measure(share);keep('prompter-settings',s);
 }
@@ -233,64 +190,15 @@ const norm=w=>w.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0
 function side(l){const t=l.words.filter(w=>!w.cue).map(w=>w.t).join('');return(t.match(/[\u0621-\u064a]/g)||[]).length*2>=(t.match(/[a-z]/gi)||[]).length?'rtl':'ltr'}
 function fill(p,line){
   let fresh=true;
-  p.classList.toggle('title',line.title);
   line.words.forEach((x,i)=>{
     if(i)p.append(' ');
-    const e=document.createElement('span'),t=x.t;e.textContent=t;e.className=x.cue?'cue':{'*':'up','~':'low'}[x.tone]||'';p.append(e);
+    const e=document.createElement('span'),t=x.t;e.textContent=t;if(x.cue)e.className='cue';p.append(e);
     if(fresh)S.push(W.length);
     W.push({e,cue:x.cue,n:x.cue?'':norm(t),s:S.length-1,y:0});
     fresh=/[.!?؟؛…][)"'»”]*$/.test(t)&&!/^\d+[.]$/.test(t);
   });
 }
-/* First guess at title and tone, by simple rules that need no internet. */
-const set=t=>new Set(t.split(' ').map(norm));
-const LOUD=set('هل كيف لماذا ليش علاش شنو متى وين أين أهم أكبر أعظم أخطر أفضل أقوى أسوأ أغرب أكثر أول آخر فقط أبدا مستحيل ممنوع لازم انتبه انتبهوا احذر ركز المفاجأة الحقيقة السر السبب لا تنسوا مليون مليار ألف'),SOFT=set('طبعا مثلا تقريبا ربما يمكن يعني بالمناسبة عموما غالبا');
-LOUD.delete('لا');
-const HEAD=/^(المشهد|مشهد|الفصل|فصل|المقدمة|مقدمة|الخاتمة|خاتمة|العنوان|عنوان|الحلقة|الجزء|القسم|الفقرة)(?=$|[\s:،.])/;
-/* Delivery directions, as voice tools write them, say how the next words sound. */
-const CALM=/^\[(calm|soft|quiet|whisper|gentle|slow|sad|serious|sigh|myster|suspense|nostalg|melanchol|tired|هاد|هدوء|بهدوء|همس|حزين|حزن|واطي|جاد)/i,HIGH=/^\[(excit|shout|yell|angry|surpris|loud|happy|enthus|dramatic|energetic|shock|متحمس|حماس|غاضب|غضب|متفاجئ|عالي)/i;
-const PAUSE=/(…|\.{2,})["'»”]?$/,BREAK=/[.،,؛:!؟?…]["'»”)]?$/;
-function soften(ws){
-  const low=i=>{if(ws[i]&&!ws[i].cue&&!ws[i].tone)ws[i].tone='~'};
-  ws.forEach((w,i)=>{
-    /* The voice drops into a pause: the last two words before "...". */
-    if(!w.cue&&PAUSE.test(w.t)){low(i);if(i&&!BREAK.test(ws[i-1].t))low(i-1)}
-    if(!w.cue||!(CALM.test(w.t)||HIGH.test(w.t)))return;
-    let end=i+1;while(end<ws.length&&!ws[end].cue)end++;
-    const part=ws.slice(i+1,end);
-    if(HIGH.test(w.t)){if(part.length&&!part.some(x=>x.tone==='*'))part[part.length-1].tone='*';return}
-    if(part.some(x=>x.tone==='~'||PAUSE.test(x.t)))return;
-    /* First phrase that is not just "he said:", up to its last three words. */
-    for(let a=0;a<part.length;){
-      let b=a;while(b<part.length-1&&!BREAK.test(part[b].t))b++;
-      if(!/:$/.test(part[b].t)&&part.slice(a,b+1).some(x=>!x.tone)){for(let j=Math.max(a,b-2);j<=b;j++)low(i+1+j);break}
-      a=b+1;
-    }
-  });
-}
-function guess(t){
-  const lines=parse(t);
-  lines.forEach((l,k)=>{
-    const said=l.words.filter(w=>!w.cue),text=said.map(w=>w.t).join(' '),n=said.length,open=!/[.،,؛!…]$/.test(text);
-    l.title=n<=10&&open&&lines.length>1&&(k===0?!/^(السلام|مرحبا|أهلا|اهلا)/.test(text):HEAD.test(text));
-    let last=-9,inside='';
-    l.words.forEach((w,i)=>{
-      w.tone='';if(l.title||w.cue)return;
-      const x=norm(w.t),bare=x.replace(/^[وف](?=.{3})/,''),has=m=>m.has(x)||m.has(bare);
-      if(/^[(\[]/.test(w.t))inside='~';else if(/^[«"“]/.test(w.t)&&!inside)inside='*';
-      if(inside){w.tone=inside;if(inside==='*')last=i;if((inside==='~'?/[)\]]/:/[»"”]\S?$/).test(w.t.slice(1)))inside='';return}
-      if(has(SOFT)){w.tone='~';return}
-      const strong=/\d/.test(x)||/[!؟?]$/.test(w.t);
-      if((strong&&i-last>1)||(has(LOUD)&&i-last>3)){w.tone='*';last=i}
-    });
-    /* A bracket or quote that never closes marks nothing. */
-    if(inside)l.words.forEach(w=>{if(w.tone===inside)w.tone=''});
-    if(!l.title)soften(l.words);
-  });
-  return write(lines);
-}
-const marked=t=>parse(t).some(l=>l.title||l.words.some(w=>w.tone));
-const fresh=(t,u=t.replace(/\](?=[\p{L}\p{N}])/gu,'] '))=>setScript(s.auto&&!marked(u)?guess(u):u);
+const fresh=t=>setScript(clean(t));
 const wordAt=y=>{let i=0;while(i+1<W.length&&W[i+1].y<=y+s.size*.6)i++;return i};
 function showText(share=0){
   paged=false;W=[];S=[];ptr=null;words=count(script);
@@ -321,7 +229,7 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch{}}
-function start(){tones(false);if(want>=max-1){want=pos=0}playing=true;hideAt=performance.now()+700;$('play').textContent='أوقف';awake()}
+function start(){if(want>=max-1){want=pos=0}playing=true;hideAt=performance.now()+700;$('play').textContent='أوقف';awake()}
 function stop(){playing=false;$('play').textContent='ابدأ';savePos()}
 function toggle(){if(listening)hush();else if(s.voice&&!paged)listen();else playing?stop():start()}
 function savePos(){if(!paged)keep('prompter-pos',want/max)}
@@ -402,7 +310,7 @@ function listen(){
   };
   /* The browser ends a session after a silence, so it is opened again. */
   rec.onend=()=>{if(mine===rec&&listening)setTimeout(()=>{if(mine===rec&&listening){skip=0;try{mine.start()}catch{}}},200)};
-  if(playing)stop();tones(false);
+  if(playing)stop();
   skip=0;listening=true;ptr=wordAt(want);hideAt=performance.now()+1500;$('play').textContent='أوقف';awake();
   try{rec.start()}catch{hush()}
 }
@@ -428,7 +336,7 @@ stage.addEventListener('pointermove',e=>{
   if(Math.abs(d)>8)grab.moved=true;
   if(grab.moved){want=clamp(grab.from+d,0,max);if(playing)stop();ptr=null}
 });
-stage.addEventListener('pointerup',e=>{if(!grab||e.button)return;const m=grab.moved;grab=null;if(m)savePos();else{if(e.pointerType!=='mouse'&&(playing||listening))wake();toning?tapWord(e):toggle()}});
+stage.addEventListener('pointerup',e=>{if(!grab||e.button)return;const m=grab.moved;grab=null;if(m)savePos();else{if(e.pointerType!=='mouse'&&(playing||listening))wake();toggle()}});
 stage.addEventListener('pointercancel',()=>grab=null);
 stage.addEventListener('contextmenu',e=>{e.preventDefault();if(e.pointerType!=='touch')return back();
   /* A long press edits the word under the finger. */
@@ -467,40 +375,6 @@ on('play',toggle);on('again',back);on('top',()=>{if(listening)hush();stop();go(0
 on('voice',()=>{if(listening)hush();stop();s.voice=!s.voice;apply();if(s.voice)listen()});
 on('slow',()=>faster(-10));on('fast',()=>faster(10));on('small',()=>bigger(-1));on('big',()=>bigger(1));
 on('band',()=>{s.band=(s.band+2)%3;apply()});
-/* Tone mode: a tap on a word changes it instead of starting the scroll. */
-let toning=false;
-function tones(open){
-  if(open){if(listening)hush();stop();$('more').hidden=true;$('set').setAttribute('aria-expanded',false)}
-  toning=open;$('tones').hidden=!open;stage.classList.toggle('toning',open);$('tone').setAttribute('aria-pressed',open);
-}
-function retone(f){
-  const at=ptr??lineStart(),y=want-(W[at]?.y??0),lines=parse(script);f(lines);
-  setScript(write(lines));if(W[at])pos=want=clamp(W[at].y+y,0,max);savePos();
-}
-const whole=lines=>lines.flatMap(l=>l.words);
-function tapWord(e){
-  const i=W.findIndex(w=>w.e===document.elementFromPoint(e.clientX,e.clientY));
-  if(i>=0&&!W[i].cue)retone(lines=>{const w=whole(lines)[i];w.tone={'':'*','*':'~','~':''}[w.tone]});
-}
-on('tone',()=>tones(!toning));on('mark-done',()=>tones(false));
-on('mark-auto',()=>{retone(lines=>{const g=parse(guess(write(lines.map(l=>({title:false,words:l.words.map(w=>({t:w.t,tone:''}))})))));lines.splice(0,lines.length,...g)});say('تم التعليم. صحّح أي كلمة بالضغط عليها.')});
-on('mark-none',()=>retone(lines=>lines.forEach(l=>{l.title=false;l.words.forEach(w=>w.tone='')})));
-on('mark-title',()=>{const at=lineStart();retone(lines=>{let n=0;for(const l of lines){n+=l.words.length;if(at<n){l.title=!l.title;break}}})});
-/* The smart version runs on the owner's Claude page; the script is copied on the way there. */
-$('smart').addEventListener('click',()=>{navigator.clipboard?.writeText(script).then(()=>say('نسخت النص. في صفحة Claude اضغط «الصق نصاً» والصقه، ثم «النبرة» و«فرز ذكي».',12000),()=>{})});
-/* A marked script arrives inside the link, after the #. */
-async function receive(){
-  const m=location.hash.match(/^#s=([\w-]+)$/);if(!m)return;
-  history.replaceState(null,'',location.pathname);
-  try{
-    const b=Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-    const t=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
-    if(!t.trim()||t.length>200000)return;
-    if(listening)hush();stop();pdf=null;setScript(t);say('وصل النص المفروز وانحفظ في جهازك.');
-  }catch{say('الرابط ناقص. ارجع لصفحة Claude واضغط «انقله للموقع الرسمي» مرة ثانية.',9000)}
-}
-addEventListener('hashchange',receive);
-on('auto',()=>{s.auto=!s.auto;apply()});
 on('white',()=>{s.white=!s.white;apply()});on('flip',()=>{s.flip=!s.flip;apply()});
 on('set',()=>{const m=$('more');m.hidden=!m.hidden;$('set').setAttribute('aria-expanded',!m.hidden)});
 on('pages',()=>{if(listening)hush();paged?showText(pos/max):showPages(pos/max)});
@@ -770,14 +644,9 @@ async function showPages(share=0){
 
 addEventListener('resize',()=>measure());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(playing||listening))awake()});
-/* Once: a saved script that has loud words but no soft ones gets the soft ones; every mark already there stays. */
-if(read('prompter-rules',1)<2){
-  keep('prompter-rules',2);
-  const ls=parse(script),ws=ls.flatMap(l=>l.title?[]:l.words);
-  if(s.auto&&ws.some(w=>w.tone==='*')&&!ws.some(w=>w.tone==='~')){ls.forEach(l=>{if(!l.title){const had=l.words.map(w=>w.tone);soften(l.words);l.words.forEach((w,i)=>{if(w.tone==='*')w.tone=had[i]})}});script=write(ls);keep('prompter-script',script)}
-}
+/* Once: take the old tone signs out of a script saved by an earlier version. */
+if(!read('prompter-clean',false)){keep('prompter-clean',true);if(script!==SAMPLE){script=clean(script);keep('prompter-script',script)}}
 showText(read('prompter-pos',0));
-receive();
 document.fonts?.ready.then(()=>measure());
 requestAnimationFrame(t=>{last=t;frame(t)});
 /* Tells the reader once everything is saved on the device. */
