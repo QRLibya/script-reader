@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#000000">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <style>
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;font-display:swap;src:url(fonts/latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+2212}
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;font-display:swap;src:url(fonts/arabic-400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
@@ -57,13 +57,14 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 input[type=range]{accent-color:var(--red);width:130px;height:44px}
 #left{color:var(--soft);min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
 #msg{position:fixed;top:16px;inset-inline:16px;margin:auto;width:fit-content;max-width:600px;background:#fff;color:#000;border-radius:8px;padding:10px 16px;text-align:center}
-#edit{width:min(820px,94vw);height:min(720px,90vh);background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}
+#edit{width:min(1000px,96vw);max-width:none;height:94dvh;max-height:none;background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}
 #edit[open]{display:flex;flex-direction:column;gap:12px}
 #edit::backdrop{background:#000b}
 #edit h1{font-size:20px;margin:0}
-textarea{flex:1;font:400 18px/1.8 inherit;font-family:inherit;background:#000;color:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;resize:none}
-#edit div{display:flex;gap:8px}
-#save{background:#fff;color:#000}
+#size{color:var(--soft);flex:1;font-variant-numeric:tabular-nums}
+textarea{flex:1;font-family:inherit;font-weight:400;font-size:24px;line-height:1.8;background:#000;color:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;resize:none}
+#tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+#done{background:#fff;color:#000}
 body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
 @media(max-width:700px){#row{gap:8px}.step span{min-width:62px}button,label.btn{padding:0 10px}}
 @media(prefers-reduced-motion:reduce){#bar{transition:none}}
@@ -85,7 +86,7 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
   </div>
   <div id="row">
     <label class="btn">افتح ملف PDF<input id="file" type="file" accept=".pdf,.txt,application/pdf,text/plain"></label>
-    <button id="write">اكتب أو عدّل</button>
+    <button id="write">عدّل النص</button>
     <button id="play">ابدأ</button>
     <button id="again">أعد الجملة</button>
     <button id="voice" aria-pressed="false">تتبّع الصوت</button>
@@ -100,9 +101,8 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
 <div id="msg" role="status" hidden></div>
 
 <dialog id="edit" aria-labelledby="eh">
-  <h1 id="eh">نص السكريبت</h1>
-  <textarea id="src" aria-label="نص السكريبت" placeholder="الصق النص هنا"></textarea>
-  <div><button id="save">اعرض النص</button><button id="cancel">إلغاء</button><button id="clear">امسح النص</button></div>
+  <div id="tools"><h1 id="eh">تعديل النص</h1><span id="size"></span><button id="undo">تراجع عن التعديل</button><button id="clear">امسح الكل</button><button id="done">تم</button></div>
+  <textarea id="src" dir="auto" aria-label="نص السكريبت" placeholder="اكتب السكريبت أو الصقه هنا"></textarea>
 </dialog>
 
 <script>
@@ -115,10 +115,12 @@ const SAMPLE=`هذا نص تجريبي، جرّب عليه الماوس قبل �
 وإذا شغّلت «تتبّع الصوت» فالنص يمشي مع كلامك، ويرجع وحده عندما تعيد الجملة.
 ضع هذا الجهاز بجانب الكاميرا وعلى مستوى عينيك، واجعل عمود النص ضيقاً حتى لا تتحرك عيناك كثيراً.
 التظليل الفسفوري يبيّن لك السطر الذي تقرؤه الآن.
+لتعديل كلمة، اضغط عليها مطولاً أو اضغط «عدّل النص».
 وعندما تكون جاهزاً، افتح ملف PDF من الأسفل وابدأ التصوير.`;
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const s={wpm:110,size:innerWidth<700?38:64,zoom:100,width:70,guide:32,wheel:10,white:false,flip:false,voice:false,band:2,keyBack:'',keyPlay:'',...read('prompter-settings',{})};
+const MOST=30; /* a whole book does not fit in a tablet's memory */
 let script=read('prompter-script',null)??SAMPLE,pdf=null,paged=false,words=1;
 let pos=0,want=0,max=1,playing=false,last=0,drawn=-1,hideAt=0,lock=null,hold=0,ptr=null;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -297,7 +299,9 @@ stage.addEventListener('pointermove',e=>{
 });
 stage.addEventListener('pointerup',e=>{if(!grab||e.button)return;const m=grab.moved;grab=null;if(m)savePos();else{if(e.pointerType!=='mouse'&&(playing||listening))wake();toggle()}});
 stage.addEventListener('pointercancel',()=>grab=null);
-stage.addEventListener('contextmenu',e=>{e.preventDefault();if(e.pointerType!=='touch')back()});
+stage.addEventListener('contextmenu',e=>{e.preventDefault();if(e.pointerType!=='touch')return back();
+  /* A long press edits the word under the finger. */
+  grab=null;const i=W.findIndex(w=>w.e===document.elementFromPoint(e.clientX,e.clientY));edit(i<0?undefined:i)});
 
 const keys={' ':toggle,Enter:toggle,ArrowDown:()=>go(want+s.size*1.55),ArrowUp:()=>go(want-s.size*1.55),
   PageUp:back,ArrowLeft:back,Backspace:back,PageDown:toggle,ArrowRight:toggle,Home:()=>go(0),End:()=>go(max),
@@ -343,10 +347,40 @@ on('full',async()=>{
 });
 document.addEventListener('fullscreenchange',()=>$('full').textContent=document.fullscreenElement?'خروج من ملء الشاشة':'ملء الشاشة');
 for(const k of['width','guide','wheel'])$(k).addEventListener('input',()=>{s[k]=+$(k).value;apply()});
-on('write',()=>{if(listening)hush();stop();$('src').value=script;$('edit').showModal()});
-on('cancel',()=>$('edit').close());
-on('clear',()=>{$('src').value='';$('src').focus()});
-on('save',()=>{if(!$('src').value.trim())return $('src').focus();const same=$('src').value===script;setScript($('src').value,same?pos/max:0);$('edit').close()});
+/* Editing saves by itself, and the reader stays at the same words afterwards. */
+let before='',beforeAt=0;
+const list=t=>t.match(/\S+/g)||[];
+function size(){const n=list($('src').value).length,sec=Math.round(n/s.wpm*60);$('size').textContent=`${n} كلمة، حوالي ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')} دقيقة`}
+const lineStart=()=>{const y=W[wordAt(want)]?.y;return Math.max(0,W.findIndex(w=>Math.abs(w.y-y)<4))};
+function edit(at=paged?0:ptr??lineStart()){
+  if(listening)hush();stop();
+  const box=$('src');before=script;beforeAt=at;
+  let from=0,n=0;for(const m of script.matchAll(/\S+/g)){if(n++===at){from=m.index;break}}
+  $('edit').showModal();
+  box.value=script.slice(0,from);box.scrollTop=0;const down=from?box.scrollHeight:0;
+  box.value=script;size();box.focus();box.setSelectionRange(from,from);
+  box.scrollTop=Math.max(0,down-box.clientHeight/2);
+}
+/* The same word after a change: count from whichever end of the script did not change. */
+function sameWord(old,now,at){
+  let a=0,z=0;
+  while(a<old.length&&a<now.length&&old[a]===now[a])a++;
+  while(z<old.length-a&&z<now.length-a&&old[old.length-1-z]===now[now.length-1-z])z++;
+  return clamp(at<a?at:at>=old.length-z?at+now.length-old.length:a,0,Math.max(0,now.length-1));
+}
+function store(){
+  clearTimeout(store.t);const t=$('src').value;
+  if(!t.trim()||t===script)return;
+  const at=sameWord(list(before),list(t),beforeAt);
+  setScript(t);if(W[at])pos=want=clamp(W[at].y,0,max);savePos();
+}
+$('src').addEventListener('input',()=>{size();clearTimeout(store.t);store.t=setTimeout(store,400)});
+$('edit').addEventListener('close',store);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('edit').open)store()});
+on('write',()=>edit());
+on('undo',()=>{$('src').value=before;size();store();$('src').focus()});
+on('clear',()=>{$('src').value='';size();$('src').focus()});
+on('done',()=>$('edit').close());
 function setScript(t,share=0){script=t;keep('prompter-script',t);showText(share);savePos()}
 
 /* Files */
@@ -367,10 +401,12 @@ async function open(f){
     const lib=await import('./pdf.min.js');
     lib.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.js',document.baseURI).href;
     const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+    if(doc.numPages>MOST){const n=doc.numPages;doc.loadingTask.destroy();return say(`هذا الملف ${n} صفحة، والموقع للسكريبتات القصيرة حتى ${MOST} صفحة. انسخ الجزء الذي تريده والصقه في «عدّل النص».`,12000)}
     const out=[];
     for(let n=1;n<=doc.numPages;n++){
       say(`جاري قراءة الصفحة ${n} من ${doc.numPages}`,0);
-      out.push(...paragraphs(await glyphs(lib,await doc.getPage(n))));
+      const page=await doc.getPage(n);
+      out.push(...paragraphs(await glyphs(lib,page)));page.cleanup();
     }
     pdf=doc;
     const t=out.join('\n');
@@ -378,7 +414,7 @@ async function open(f){
     else{setScript(t);say('تم فتح الملف. اضغط على النص ليبدأ.')}
   }catch(e){
     console.error(e);
-    say(e?.name==='PasswordException'?'الملف محمي بكلمة سر. احفظ نسخة بدون كلمة سر ثم افتحها.':'تعذر فتح الملف. جرّب ملفاً آخر أو الصق النص من «اكتب أو عدّل».',9000);
+    say(e?.name==='PasswordException'?'الملف محمي بكلمة سر. احفظ نسخة بدون كلمة سر ثم افتحها.':'تعذر فتح الملف. جرّب ملفاً آخر أو الصق النص من «عدّل النص».',9000);
   }
 }
 
