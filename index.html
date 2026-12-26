@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>قارئ السكريبت</title>
+<meta name="description" content="قارئ سكريبت للتصوير: افتح ملف PDF ويمشي النص أمامك بجانب الكاميرا، مع تحكم بالماوس أو الريموت أو الصوت.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#000000">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;font-display:swap;src:url(fonts/latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+2212}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;font-display:swap;src:url(fonts/arabic-400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:500;font-display:swap;src:url(fonts/latin-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+2212}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:500;font-display:swap;src:url(fonts/arabic-500.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;font-display:swap;src:url(fonts/latin-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+2212}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;font-display:swap;src:url(fonts/arabic-600.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+:root{color-scheme:dark;--stage:#000;--ink:#fff;--bar:#1c1b1a;--line:#3b3937;--soft:#b9b4ae;--red:#ff4634;--lime:#d2ff00}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--stage);color:var(--ink);font:500 16px/1.5 "IBM Plex Sans Arabic","Noto Sans Arabic",Tahoma,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}
+#stage.white{background:#fff;color:#000}
+#stage.flip{transform:scaleX(-1)}
+.idle #stage{cursor:none}
+#text{position:absolute;top:0;inset-inline:0;margin-inline:auto;will-change:transform;overflow-wrap:break-word}
+#text p{margin:0 0 .3em;white-space:pre-wrap}
+#text p:last-child{margin:0}
+#text .here{color:var(--lime)}
+#stage.white .here{color:inherit;text-decoration:underline 4px;text-underline-offset:.2em}
+#text canvas{display:block;width:100%;margin-bottom:12px;background:#fff}
+#stage:not(.white) canvas{filter:invert(1)}
+/* A highlighter over the reading line: the first layer turns white-on-black into black-on-white, the second colours it. */
+#mark{position:absolute;inset-inline:0;margin-inline:auto;pointer-events:none;border-radius:8px}
+#mark{mix-blend-mode:difference;background:#fff}
+#tint{position:absolute;inset-inline:0;margin-inline:auto;pointer-events:none;border-radius:8px;mix-blend-mode:multiply;background:var(--lime)}
+#stage.white #mark{display:none}
+#bar{position:fixed;inset-inline:0;bottom:0;background:var(--bar);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));transition:transform .25s,opacity .25s}
+.idle #bar{transform:translateY(100%);opacity:0;visibility:hidden}
+#row,#more{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center;max-width:1240px;margin:auto}
+#more{padding-bottom:12px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+button,label.btn{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+button:hover,label.btn:hover{background:#302e2c}
+button:focus-visible,label.btn:focus-within,textarea:focus-visible,input[type=range]:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{background:#fff;color:#000}
+#play{background:var(--red);border-color:var(--red);color:#000;font-weight:600;min-width:96px}
+label.btn{background:#fff;color:#000;border-color:#fff}label.btn:hover{background:#ddd}
+label.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.step{display:flex;align-items:center;gap:4px}
+.step button{font-size:22px;padding:0}
+.step span{min-width:84px;text-align:center;line-height:1.25;font-size:14px;color:var(--soft)}
+.step #bindBack,.step #bindPlay{font-size:16px;padding:0 14px}
+.step b{display:block;color:var(--ink);font-size:17px;font-weight:600}
+#more label{display:flex;align-items:center;gap:10px;color:var(--soft)}
+input[type=range]{accent-color:var(--red);width:130px;height:44px}
+#left{color:var(--soft);min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
+#msg{position:fixed;top:16px;inset-inline:16px;margin:auto;width:fit-content;max-width:600px;background:#fff;color:#000;border-radius:8px;padding:10px 16px;text-align:center}
+#edit{width:min(820px,94vw);height:min(720px,90vh);background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}
+#edit[open]{display:flex;flex-direction:column;gap:12px}
+#edit::backdrop{background:#000b}
+#edit h1{font-size:20px;margin:0}
+textarea{flex:1;font:400 18px/1.8 inherit;font-family:inherit;background:#000;color:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;resize:none}
+#edit div{display:flex;gap:8px}
+#save{background:#fff;color:#000}
+body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
+@media(max-width:700px){#row{gap:8px}.step span{min-width:62px}button,label.btn{padding:0 10px}}
+@media(prefers-reduced-motion:reduce){#bar{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage"><div id="text"></div><div id="mark"></div><div id="tint"></div></div>
+
+<div id="bar">
+  <div id="more" hidden>
+    <label>عرض النص <input id="width" type="range" min="30" max="100"></label>
+    <label>خط القراءة <input id="guide" type="range" min="10" max="70"></label>
+    <label>قوة العجلة <input id="wheel" type="range" min="3" max="30"></label>
+    <button id="band"></button>
+    <button id="white" aria-pressed="false">خلفية بيضاء</button>
+    <button id="flip" aria-pressed="false">قلب المرآة</button>
+    <div class="step"><span>أزرار الريموت</span><button id="bindBack"></button><button id="bindPlay"></button></div>
+    <button id="pages" aria-pressed="false" hidden>صفحات PDF كما هي</button>
+  </div>
+  <div id="row">
+    <label class="btn">افتح ملف PDF<input id="file" type="file" accept=".pdf,.txt,application/pdf,text/plain"></label>
+    <button id="write">اكتب أو عدّل</button>
+    <button id="play">ابدأ</button>
+    <button id="again">أعد الجملة</button>
+    <button id="voice" aria-pressed="false">تتبّع الصوت</button>
+    <button id="top">من البداية</button>
+    <div class="step"><button id="slow" aria-label="أبطأ">−</button><span>السرعة<b id="wpm"></b></span><button id="fast" aria-label="أسرع">+</button></div>
+    <div class="step"><button id="small" aria-label="أصغر">−</button><span>الحجم<b id="px"></b></span><button id="big" aria-label="أكبر">+</button></div>
+    <span id="left"></span>
+    <button id="full">ملء الشاشة</button>
+    <button id="set" aria-expanded="false">الإعدادات</button>
+  </div>
+</div>
+<div id="msg" role="status" hidden></div>
+
+<dialog id="edit" aria-labelledby="eh">
+  <h1 id="eh">نص السكريبت</h1>
+  <textarea id="src" aria-label="نص السكريبت" placeholder="الصق النص هنا"></textarea>
+  <div><button id="save">اعرض النص</button><button id="cancel">إلغاء</button><button id="clear">امسح النص</button></div>
+</dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),stage=$('stage'),box=$('text'),root=document.documentElement;
+const SAMPLE=`هذا نص تجريبي، جرّب عليه الماوس قبل أن تفتح ملفك.
+حرّك عجلة الماوس لأسفل فيمشي النص، وحرّكها لأعلى فيرجع.
+اضغط بالزر الأيسر ليمشي النص وحده، واضغط مرة ثانية ليتوقف.
+إذا أخطأت، اضغط بالزر الأيمن أو Page Up فترجع إلى بداية الجملة. اضغط مرة أخرى لترجع إلى الجملة التي قبلها.
+وإذا شغّلت «تتبّع الصوت» فالنص يمشي مع كلامك، ويرجع وحده عندما تعيد الجملة.
+ضع هذا الجهاز بجانب الكاميرا وعلى مستوى عينيك، واجعل عمود النص ضيقاً حتى لا تتحرك عيناك كثيراً.
+التظليل الفسفوري يبيّن لك السطر الذي تقرؤه الآن.
+وعندما تكون جاهزاً، افتح ملف PDF من الأسفل وابدأ التصوير.`;
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const s={wpm:110,size:innerWidth<700?38:64,zoom:100,width:70,guide:32,wheel:10,white:false,flip:false,voice:false,band:2,keyBack:'',keyPlay:'',...read('prompter-settings',{})};
+let script=read('prompter-script',null)??SAMPLE,pdf=null,paged=false,words=1;
+let pos=0,want=0,max=1,playing=false,last=0,drawn=-1,hideAt=0,lock=null,hold=0,ptr=null;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+function say(t,ms=6000){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(say.t);if(ms)say.t=setTimeout(()=>$('msg').hidden=true,ms)}
+function count(t){return Math.max(1,(t.match(/\S+/g)||[]).length)}
+
+/* Layout: position is kept as a share of the script, so resizing never loses the reader's place. */
+function measure(share=pos/max){
+  const line=paged?0:s.size*1.55;
+  max=Math.max(1,box.offsetHeight-line);
+  if(!paged)for(const w of W)w.y=w.e.offsetTop+w.e.offsetHeight/2-line/2;
+  pos=want=clamp(share*max,0,max);drawn=-1;
+}
+function apply(share){
+  stage.classList.toggle('white',s.white);stage.classList.toggle('flip',s.flip);
+  box.style.fontSize=s.size+'px';box.style.lineHeight=1.55;
+  if(paged){box.style.width=s.zoom+'%';box.style.marginInline=(100-s.zoom)/2+'%'}
+  else{box.style.width=`min(${s.width}%, 100% - 64px)`;box.style.marginInline='auto'}
+  const tall=paged?innerWidth*s.zoom/100*.04:s.size*1.55;
+  for(const i of['mark','tint']){
+    const m=$(i);m.hidden=!s.band;m.style.top=`calc(${s.guide}% - ${tall/2}px)`;m.style.height=tall*s.band+(s.band>1&&!paged?s.size*.3:0)+'px';
+    m.style.width=paged?'100%':`min(${s.width}% + ${s.size*.6}px, 100%)`;
+  }
+  $('band').textContent='التظليل: '+['بدون','سطر','سطرين'][s.band];
+  $('wpm').textContent=s.wpm;$('px').textContent=paged?s.zoom+'%':s.size;
+  for(const k of['width','guide','wheel'])$(k).value=s[k];
+  for(const k of['white','flip'])$(k).setAttribute('aria-pressed',s[k]);
+  $('width').disabled=paged;
+  label();$('voice').setAttribute('aria-pressed',s.voice);$('voice').disabled=paged;
+  $('pages').hidden=!pdf;$('pages').setAttribute('aria-pressed',paged);
+  measure(share);keep('prompter-settings',s);
+}
+/* Every word knows its line and its sentence, for repeating a sentence and for following the voice. */
+let W=[],S=[];
+const norm=w=>w.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[^\p{L}\p{N}]/gu,'');
+function fill(p,line){
+  let fresh=true;
+  line.split(/(\s+)/).forEach(t=>{
+    if(!t.trim())return p.append(t);
+    const e=document.createElement('span');e.textContent=t;p.append(e);
+    if(fresh)S.push(W.length);
+    W.push({e,n:norm(t),s:S.length-1,y:0});
+    fresh=/[.!?؟؛…][)"'»”]*$/.test(t)&&!/^\d+[.]$/.test(t);
+  });
+}
+const wordAt=y=>{let i=0;while(i+1<W.length&&W[i+1].y<=y+s.size*.6)i++;return i};
+function showText(share=0){
+  paged=false;W=[];S=[];ptr=null;words=count(script);
+  box.replaceChildren(...script.split(/\n+/).filter(l=>l.trim()).map(l=>{const p=document.createElement('p');p.dir='auto';fill(p,l.trim());return p}));
+  apply(share);
+}
+
+/* Movement */
+function speed(){return s.wpm/60*max/words}
+function frame(t){
+  const dt=Math.min(.1,(t-last)/1000);last=t;
+  if(playing&&t>hold){
+    const d=speed()*dt;want=clamp(want+d,0,max);pos=Math.min(max,pos+d);
+    if(want>=max&&max-pos<1)stop();
+  }
+  pos+=(want-pos)*Math.min(1,dt*(listening?5:14));if(Math.abs(want-pos)<.05)pos=want;
+  if(pos!==drawn){
+    drawn=pos;
+    const line=paged?0:s.size*1.55/2;
+    box.style.transform=`translate3d(0,${stage.clientHeight*s.guide/100-line-pos}px,0)`;
+    const sec=Math.round((max-pos)/speed());
+    $('left').textContent=`باقي ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
+  }
+  document.body.classList.toggle('idle',(playing||listening)&&!binding&&t>hideAt&&!$('edit').open);
+  requestAnimationFrame(frame);
+}
+async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch{}}
+function start(){if(want>=max-1){want=pos=0}playing=true;hideAt=performance.now()+700;$('play').textContent='أوقف';awake()}
+function stop(){playing=false;$('play').textContent='ابدأ';savePos()}
+function toggle(){if(listening)hush();else if(s.voice&&!paged)listen();else playing?stop():start()}
+function savePos(){if(!paged)keep('prompter-pos',want/max)}
+function wake(){hideAt=performance.now()+2500}
+function go(y){ptr=null;want=clamp(y,0,max);savePos()}
+/* Back to the start of this sentence; pressing again soon goes one sentence further. */
+let backAt=0,backTo=0;
+function back(){
+  const now=performance.now();
+  if(paged)go(want-innerHeight*.35);
+  else if(W.length){
+    backTo=now-backAt<2500?Math.max(0,backTo-1):W[ptr??wordAt(want)].s;
+    const from=S[backTo],to=S[backTo+1]??W.length;
+    go(W[from].y);ptr=from;
+    W.forEach((w,i)=>w.e.classList.toggle('here',i>=from&&i<to));
+    clearTimeout(back.t);back.t=setTimeout(()=>W.forEach(w=>w.e.classList.remove('here')),2000);
+  }
+  backAt=now;hold=now+1200;deaf=now+500;skip=Infinity;
+}
+
+/* Voice: match the last words heard against the script around the reader's place. */
+let rec=null,listening=false,deaf=0,skip=0;
+function alike(a,b){
+  if(a===b)return true;
+  const n=Math.max(a.length,b.length),lim=n>=7?2:n>=4?1:0;
+  if(!lim||Math.abs(a.length-b.length)>lim)return false;
+  let row=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next}
+  return row[b.length]<=lim;
+}
+function follow(said){
+  const h=said.slice(-7);if(!h.length||!W.length)return;
+  const at=ptr??wordAt(want);let best=null,top=0;
+  const same=(a,b)=>a>=0&&b>=0&&W[b].n&&alike(h[a],W[b].n),worth=a=>h[a].length>2?1:.5;
+  for(let j=Math.max(0,at-90);j<Math.min(W.length,at+45);j++){
+    if(!same(h.length-1,j))continue;
+    let a=h.length-1,b=j,score=0,miss=0;
+    while(a>=0&&b>=0&&miss<=2){
+      if(same(a,b)){score+=worth(a);a--;b--}
+      else{miss++;if(same(a-1,b))a--;else if(same(a,b-1))b--;else{a--;b--}}
+    }
+    const d=j-at,close=d>=-1&&d<=10;
+    if(score<(close?(d<=3?1:1.5):2.5))continue;
+    const value=score-Math.abs(d)*.012+(close?.6:0);
+    if(value>top){top=value;best=j}
+  }
+  if(best===null)return;
+  ptr=best;
+  want=clamp(W[Math.min(best+1,W.length-1)].y,0,max);
+}
+function listen(){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R)return say('تتبّع الصوت يحتاج متصفح Chrome. استعمل «أعد الجملة» بدلاً منه.',9000);
+  const text=W.map(w=>w.n).join('');
+  let fails=0;
+  rec=new R();rec.lang=(text.match(/[\u0621-\u064a]/g)||[]).length*2>=text.length?'ar-EG':'en-US';
+  rec.continuous=true;rec.interimResults=true;
+  const mine=rec;
+  rec.onresult=e=>{
+    if(mine!==rec||!listening)return;fails=0;
+    const all=[];for(let i=Math.max(0,e.results.length-4);i<e.results.length;i++)all.push(...e.results[i][0].transcript.split(/\s+/).map(norm).filter(Boolean).map(w=>({w,i})));
+    /* After a jump back, words spoken before it no longer count. */
+    const last=e.results.length-1;
+    if(skip===Infinity){if(performance.now()>=deaf)skip={i:last,n:Math.max(0,all.filter(x=>x.i===last).length-1)};else return}
+    let k=0;const said=all.filter(x=>!skip||x.i>skip.i||(x.i===skip.i&&++k>skip.n)).map(x=>x.w);
+    follow(said);
+  };
+  rec.onerror=e=>{
+    if(mine!==rec)return;
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){hush();say('اسمح باستعمال الميكروفون ثم اضغط «ابدأ» مرة ثانية. لو لم يظهر طلب السماح، افتح الموقع من متصفح Chrome.',12000)}
+    else if(e.error==='audio-capture'){hush();say('لا يوجد ميكروفون في هذا الجهاز.',9000)}
+    else if(e.error==='language-not-supported'){hush();say('هذا المتصفح لا يفهم العربية. افتح الموقع من متصفح Chrome.',9000)}
+    else if(e.error==='network'&&++fails>2){hush();say('تتبّع الصوت يحتاج إنترنت، والاتصال مقطوع الآن.',9000)}
+  };
+  /* The browser ends a session after a silence, so it is opened again. */
+  rec.onend=()=>{if(mine===rec&&listening)setTimeout(()=>{if(mine===rec&&listening){skip=0;try{mine.start()}catch{}}},200)};
+  if(playing)stop();
+  skip=0;listening=true;ptr=wordAt(want);hideAt=performance.now()+1500;$('play').textContent='أوقف';awake();
+  try{rec.start()}catch{hush()}
+}
+function hush(){listening=false;const x=rec;rec=null;try{x?.abort()}catch{}$('play').textContent='ابدأ';savePos()}
+const change=(k,d,a,b)=>{s[k]=clamp(s[k]+d,a,b);apply()};
+const faster=d=>change('wpm',d,20,300);
+const bigger=d=>paged?change('zoom',d*10,40,250):change('size',d*4,20,200);
+
+addEventListener('wheel',e=>{
+  if($('edit').open)return;e.preventDefault();awake();
+  if(e.ctrlKey)return bigger(e.deltaY<0?1:-1);
+  const px=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?innerHeight:1);
+  go(want+px*s.wheel/10*Math.max(.6,s.size/64));
+},{passive:false});
+addEventListener('mousemove',e=>{if(Math.abs(e.movementX)+Math.abs(e.movementY)>2)wake()});
+$('bar').addEventListener('pointerdown',wake);
+
+/* Mouse: click plays, drag moves. Touch works the same way. */
+let grab=null;
+stage.addEventListener('pointerdown',e=>{if(e.button===0){grab={y:e.clientY,from:want,moved:false};stage.setPointerCapture(e.pointerId)}});
+stage.addEventListener('pointermove',e=>{
+  if(!grab)return;const d=grab.y-e.clientY;
+  if(Math.abs(d)>8)grab.moved=true;
+  if(grab.moved){want=clamp(grab.from+d,0,max);if(playing)stop();ptr=null}
+});
+stage.addEventListener('pointerup',e=>{if(!grab||e.button)return;const m=grab.moved;grab=null;if(m)savePos();else{if(e.pointerType!=='mouse'&&(playing||listening))wake();toggle()}});
+stage.addEventListener('pointercancel',()=>grab=null);
+stage.addEventListener('contextmenu',e=>{e.preventDefault();if(e.pointerType!=='touch')back()});
+
+const keys={' ':toggle,Enter:toggle,ArrowDown:()=>go(want+s.size*1.55),ArrowUp:()=>go(want-s.size*1.55),
+  PageUp:back,ArrowLeft:back,Backspace:back,PageDown:toggle,ArrowRight:toggle,Home:()=>go(0),End:()=>go(max),
+  '+':()=>faster(10),'=':()=>faster(10),'-':()=>faster(-10)};
+/* Any remote that acts as a keyboard works: press its button once to give it a job. */
+let binding='';
+const codeOf=e=>e.code||e.key;
+function label(){
+  $('bindBack').textContent=binding==='keyBack'?'اضغط زر الريموت الآن…':'أعد الجملة: '+(s.keyBack||'Page Up');
+  $('bindPlay').textContent=binding==='keyPlay'?'اضغط زر الريموت الآن…':'ابدأ / أوقف: '+(s.keyPlay||'Page Down');
+}
+for(const[i,k]of[['bindBack','keyBack'],['bindPlay','keyPlay']])$(i).addEventListener('click',()=>{binding=binding===k?'':k;label();$(i).blur()});
+addEventListener('keydown',e=>{
+  if(binding&&codeOf(e)&&!/^(Shift|Control|Alt|Meta)/.test(e.key)){
+    e.preventDefault();e.stopImmediatePropagation();
+    if(e.key!=='Escape'){const o=binding==='keyBack'?'keyPlay':'keyBack';s[binding]=codeOf(e);if(s[o]===s[binding])s[o]='';say('تم ربط الزر.',2500)}
+    binding='';apply();return;
+  }
+  if($('edit').open)return;
+  const f=codeOf(e)===s.keyBack?back:codeOf(e)===s.keyPlay?toggle:null;
+  if(f){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)f()}
+},true);
+addEventListener('keydown',e=>{
+  if($('edit').open||/INPUT/.test(e.target.tagName)||(e.target.tagName==='BUTTON'&&/^( |Enter)$/.test(e.key))||e.ctrlKey||e.metaKey)return;
+  const f=keys[e.key];
+  if(f){e.preventDefault();if(!e.repeat||(f!==back&&f!==toggle))f()}
+});
+
+/* Buttons. Mouse clicks drop focus so the space bar always means play. */
+const on=(i,f)=>$(i).addEventListener('click',e=>{f();if(e.detail)$(i).blur()});
+on('play',toggle);on('again',back);on('top',()=>{if(listening)hush();stop();go(0)});
+on('voice',()=>{if(listening)hush();stop();s.voice=!s.voice;apply();if(s.voice)listen()});
+on('slow',()=>faster(-10));on('fast',()=>faster(10));on('small',()=>bigger(-1));on('big',()=>bigger(1));
+on('band',()=>{s.band=(s.band+2)%3;apply()});
+on('white',()=>{s.white=!s.white;apply()});on('flip',()=>{s.flip=!s.flip;apply()});
+on('set',()=>{const m=$('more');m.hidden=!m.hidden;$('set').setAttribute('aria-expanded',!m.hidden)});
+on('pages',()=>{if(listening)hush();paged?showText(pos/max):showPages(pos/max)});
+on('full',async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await(root.requestFullscreen||root.webkitRequestFullscreen).call(root);
+  }catch{say('هذا الجهاز لا يسمح بملء الشاشة من هنا.')}
+});
+document.addEventListener('fullscreenchange',()=>$('full').textContent=document.fullscreenElement?'خروج من ملء الشاشة':'ملء الشاشة');
+for(const k of['width','guide','wheel'])$(k).addEventListener('input',()=>{s[k]=+$(k).value;apply()});
+on('write',()=>{if(listening)hush();stop();$('src').value=script;$('edit').showModal()});
+on('cancel',()=>$('edit').close());
+on('clear',()=>{$('src').value='';$('src').focus()});
+on('save',()=>{if(!$('src').value.trim())return $('src').focus();const same=$('src').value===script;setScript($('src').value,same?pos/max:0);$('edit').close()});
+function setScript(t,share=0){script=t;keep('prompter-script',t);showText(share);savePos()}
+
+/* Files */
+$('file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)open(f);$('file').blur()});
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)open(f)});
+
+async function open(f){
+  if(listening)hush();stop();
+  try{
+    if(!/pdf/i.test(f.type+f.name)){
+      if(!f.type.startsWith('text/')&&!/\.txt$/i.test(f.name))return say('هذا النوع غير مدعوم. افتح ملف PDF أو TXT.');
+      const t=await f.text();if(!t.trim())return say('الملف فارغ.');
+      pdf=null;setScript(t);return say('تم فتح الملف. اضغط على النص ليبدأ.');
+    }
+    say('جاري فتح الملف…',0);
+    const lib=await import('./pdf.min.js');
+    lib.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.js',document.baseURI).href;
+    const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+    const out=[];
+    for(let n=1;n<=doc.numPages;n++){
+      say(`جاري قراءة الصفحة ${n} من ${doc.numPages}`,0);
+      out.push(...paragraphs(await glyphs(lib,await doc.getPage(n))));
+    }
+    pdf=doc;
+    const t=out.join('\n');
+    if(count(t)<3*Math.min(3,doc.numPages)){await showPages(0);say('الملف صور بلا نص، فعرضته صفحات كما هي.')}
+    else{setScript(t);say('تم فتح الملف. اضغط على النص ليبدأ.')}
+  }catch(e){
+    console.error(e);
+    say(e?.name==='PasswordException'?'الملف محمي بكلمة سر. احفظ نسخة بدون كلمة سر ثم افتحها.':'تعذر فتح الملف. جرّب ملفاً آخر أو الصق النص من «اكتب أو عدّل».',9000);
+  }
+}
+
+/* PDFs store Arabic as loose shapes placed on the page, so every line is rebuilt from the position of
+   each shape. The library's own text reader breaks lam-alef and punctuation in Word files. */
+const MARK=/^[\s\u0640]*[\u064b-\u065f\u0670]+$/;
+async function glyphs(lib,page){
+  const O=lib.OPS,{fnArray:fn,argsArray:ar}=await page.getOperatorList(),mul=lib.Util.transform,out=[],marks=[],stack=[];
+  let g={unit:.001,m:page.getViewport({scale:1}).transform,size:1,cs:0,ws:0,hs:1,lead:0,rise:0},tm=[1,0,0,1,0,0],lx=0,ly=0,x=0;
+  const push=()=>stack.push({...g}),pop=()=>{if(stack.length)g=stack.pop()},move=(a,b)=>{lx+=a;ly+=b;x=lx};
+  const show=list=>{
+    const base=mul(g.m,tm);
+    for(const c of list||[]){
+      if(typeof c==='number'){x-=c*g.size/1000*g.hs;continue}
+      if(!c)continue;
+      const w=(c.width*g.size*g.unit+g.cs+(c.isSpace?g.ws:0))*g.hs,str=(c.unicode||'').replace(/[\uf0b7\uf0a7]/g,'•').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\ufeff\ue000-\uf8ff]/g,'');
+      const p=lib.Util.applyTransform([x,ly+g.rise],base),q=lib.Util.applyTransform([x+w,ly+g.rise],base),h=Math.abs(g.size)*Math.hypot(base[2],base[3]);
+      x+=w;
+      if(!str)continue;
+      const it={str,x:Math.min(p[0],q[0]),y:-p[1],w:Math.abs(q[0]-p[0]),h};
+      const flat=str.normalize('NFKC');
+      if(MARK.test(flat)){it.str=flat.replace(/[\s\u0640]/g,'');marks.push(it)}
+      else if(c.width)out.push(it); /* no width and not a vowel mark: a wrongly encoded mark */
+    }
+  };
+  const scale={};
+  await Promise.all([...new Set(ar.filter((a,i)=>fn[i]===O.setFont).map(a=>a[0]))].map(n=>new Promise(ok=>{
+    const t=setTimeout(ok,1500);
+    try{page.commonObjs.get(n,f=>{scale[n]=f?.fontMatrix?.[0];clearTimeout(t);ok()})}catch{ok()}
+  })));
+  fn.forEach((f,i)=>{
+    const a=ar[i]||[];
+    switch(f){
+      case O.save:push();break;
+      case O.restore:pop();break;
+      case O.transform:g.m=mul(g.m,a);break;
+      case O.paintFormXObjectBegin:push();if(a[0])g.m=mul(g.m,a[0]);break;
+      case O.paintFormXObjectEnd:pop();break;
+      case O.beginText:tm=[1,0,0,1,0,0];lx=ly=x=0;break;
+      case O.setTextMatrix:tm=Array.from(a.length===1?a[0]:a);lx=ly=x=0;break;
+      case O.moveText:move(a[0],a[1]);break;
+      case O.setLeadingMoveText:g.lead=-a[1];move(a[0],a[1]);break;
+      case O.setLeading:g.lead=a[0];break;
+      case O.nextLine:move(0,-g.lead);break;
+      case O.setFont:g.size=a[1];g.unit=scale[a[0]]||.001;break;
+      case O.setCharSpacing:g.cs=a[0];break;
+      case O.setWordSpacing:g.ws=a[0];break;
+      case O.setHScale:g.hs=a[0]/100;break;
+      case O.setTextRise:g.rise=a[0];break;
+      case O.showText:case O.showSpacedText:show(a[0]);break;
+      case O.nextLineShowText:move(0,-g.lead);show(a[0]);break;
+    }
+  });
+  if(!out.length)return(await page.getTextContent()).items.filter(i=>i.str).map(i=>({str:i.str,x:i.transform[4],y:i.transform[5],w:i.width,h:Math.hypot(i.transform[2],i.transform[3])||12}));
+  /* A vowel mark belongs to the letter it sits over. */
+  for(const k of marks){
+    const c=k.x+k.w/2;let best=null,d=1e9;
+    for(const o of out){
+      if(!o.str.trim()||Math.abs(o.y-k.y)>k.h*.7)continue;
+      const e=Math.max(o.x-c,c-o.x-o.w,0)*100+Math.abs(o.x+o.w/2-c);if(e<d){d=e;best=o}
+    }
+    if(best)best.str+=k.str;
+  }
+  return out;
+}
+const AR=/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/,LTR=/[A-Za-z0-9\u00c0-\u024f\u0660-\u0669\u06f0-\u06f9]/;
+function lineText(items){
+  const rtl=items.filter(i=>AR.test(i.str)).length>=items.filter(i=>/[A-Za-z]/.test(i.str)).length&&items.some(i=>AR.test(i.str));
+  items.sort((a,b)=>a.x-b.x);
+  const parts=[];let prev=null;
+  for(const i of items){
+    if(prev&&i.str===prev.str&&i.str.trim()&&i.x-prev.x<i.h*.08)continue;
+    if(prev&&i.x-(prev.x+prev.w)>i.h*.18&&!/\s$/.test(prev.str)&&!/^\s/.test(i.str))parts.push(' ');
+    parts.push(i.str);prev=i;
+  }
+  if(!rtl)return parts.join('').replace(/\s+/g,' ').trim();
+  parts.reverse();
+  /* Latin words and numbers inside an Arabic line still read left to right. */
+  const out=[];
+  for(let i=0;i<parts.length;){
+    if(LTR.test(parts[i])&&!AR.test(parts[i])){
+      let end=i;
+      for(let j=i+1;j<parts.length&&!AR.test(parts[j])&&!/[()،؛؟]/.test(parts[j]);j++){
+        if(/^[-–]$/.test(parts[j])&&/\d/.test(parts[j-1])&&/\d/.test(parts[j+1]||''))break; /* 2024-2025 runs right to left in Arabic */
+        if(LTR.test(parts[j]))end=j;
+      }
+      out.push(...parts.slice(i,end+1).reverse());i=end+1;
+    }else out.push(parts[i++]);
+  }
+  let t=out.join('').normalize('NFKC').replace(/\s+/g,' ').replace(/ ([،؛؟.:!])/g,'$1').trim();
+  t=t.replace(/([اىةء])([\s)]*)([^\sاىةء]?)ً/g,'$1ً$2$3'); /* tanween sits on the letter before */
+  const a=t.indexOf('('),b=t.indexOf(')');
+  if(b>=0&&(a<0||b<a)&&/\).*\(/.test(t))t=t.replace(/[()]/g,c=>c==='('?')':'(');
+  return t;
+}
+function paragraphs(items){
+  const lines=[];
+  for(const i of items){
+    const l=lines.find(l=>Math.abs(l.y-i.y)<Math.max(l.h,i.h)*.45);
+    if(l){l.items.push(i);l.h=Math.max(l.h,i.h)}else lines.push({y:i.y,h:i.h,items:[i]});
+  }
+  const rows=lines.filter(l=>l.items.some(i=>i.str.trim())).sort((a,b)=>b.y-a.y).map(l=>{
+    const v=l.items.filter(i=>i.str.trim()),t=lineText(l.items);
+    return{t,y:l.y,h:l.h,a:Math.min(...v.map(i=>i.x)),b:Math.max(...v.map(i=>i.x+i.w)),rtl:AR.test(t)};
+  });
+  if(!rows.length)return[];
+  const L=Math.min(...rows.map(r=>r.a)),R=Math.max(...rows.map(r=>r.b)),gaps=rows.slice(1).map((r,i)=>rows[i].y-r.y).sort((a,b)=>a-b),mid=gaps[gaps.length>>2]||0;
+  const out=[];
+  rows.forEach((r,i)=>{
+    const p=rows[i-1];
+    const full=p&&(p.rtl?p.a-L:R-p.b)<(R-L)*.2;
+    if(p&&full&&!/^([•●▪◦*]|[-–] |[\d٠-٩]+[.)-] )/.test(r.t)&&p.y-r.y<mid*1.3&&Math.abs(p.h-r.h)<1.5)out[out.length-1]+=' '+r.t;else out.push(r.t);
+  });
+  return out.map(t=>t.replace(/^[•●▪◦]\s*/,'')).filter(Boolean);
+}
+
+/* Original pages: drawn only near the screen so long files stay light. */
+let near;
+async function showPages(share=0){
+  paged=true;words=script===SAMPLE?pdf.numPages*150:count(script);
+  near?.disconnect();
+  near=new IntersectionObserver(es=>es.forEach(async({target:c,isIntersecting})=>{
+    c.near=isIntersecting;
+    if(!isIntersecting){if(c.done){c.width=c.height=1;c.done=false}return}
+    if(c.done||c.busy)return;c.busy=true;
+    try{
+      const page=await pdf.getPage(c.n),v=page.getViewport({scale:1}),scale=Math.min(2200,Math.max(1200,innerWidth*devicePixelRatio))/v.width,vp=page.getViewport({scale});
+      c.width=vp.width;c.height=vp.height;await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;c.done=true;
+      if(!c.near){c.width=c.height=1;c.done=false}
+    }catch(e){console.error(e)}
+    c.busy=false;
+  }),{root:stage,rootMargin:'150% 100%'});
+  const all=[];
+  for(let n=1;n<=pdf.numPages;n++){
+    const v=(await pdf.getPage(n)).getViewport({scale:1}),c=document.createElement('canvas');
+    c.n=n;c.width=c.height=1;c.style.aspectRatio=v.width+'/'+v.height;all.push(c);
+  }
+  box.replaceChildren(...all);apply(share);all.forEach(c=>near.observe(c));
+}
+
+addEventListener('resize',()=>measure());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(playing||listening))awake()});
+showText(read('prompter-pos',0));
+document.fonts?.ready.then(()=>measure());
+requestAnimationFrame(t=>{last=t;frame(t)});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
