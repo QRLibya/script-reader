@@ -53,6 +53,9 @@ button[aria-pressed=true]{background:#fff;color:#000}
 #play{background:var(--red);border-color:var(--red);color:#000;font-weight:600;min-width:96px}
 label.btn{background:#fff;color:#000;border-color:#fff}label.btn:hover{background:#ddd}
 label.btn input{position:absolute;opacity:0;width:1px;height:1px}
+a.btn{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;display:inline-flex;align-items:center}
+a.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#smart{border-color:var(--lime);color:var(--lime)}
 .step{display:flex;align-items:center;gap:4px}
 .step button{font-size:22px;padding:0}
 .step span{min-width:84px;text-align:center;line-height:1.25;font-size:14px;color:var(--soft)}
@@ -84,7 +87,7 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
 <div id="bar">
   <div id="tones" hidden>
     <p>اضغط على الكلمة: مرة <b>تعلّي صوتك</b>، ومرتين <i>توطّي</i>، والثالثة عادي.</p>
-    <button id="mark-auto">علّم تلقائياً</button><button id="mark-none">امسح العلامات</button><button id="mark-title">السطر عنوان / عادي</button><button id="mark-done">تم</button>
+    <a class="btn" id="smart" href="https://claude.ai/artifact/3DuwrddLA92PVVGZARWpAy" target="_blank" rel="noopener">فرز ذكي يفهم المعنى (نت)</a><button id="mark-auto">علّم تلقائياً</button><button id="mark-none">امسح العلامات</button><button id="mark-title">السطر عنوان / عادي</button><button id="mark-done">تم</button>
   </div>
   <div id="more" hidden>
     <label>عرض النص <input id="width" type="range" min="30" max="100"></label>
@@ -437,6 +440,20 @@ on('tone',()=>tones(!toning));on('mark-done',()=>tones(false));
 on('mark-auto',()=>{retone(lines=>{const g=parse(guess(write(lines.map(l=>({title:false,words:l.words.map(w=>({t:w.t,tone:''}))})))));lines.splice(0,lines.length,...g)});say('تم التعليم. صحّح أي كلمة بالضغط عليها.')});
 on('mark-none',()=>retone(lines=>lines.forEach(l=>{l.title=false;l.words.forEach(w=>w.tone='')})));
 on('mark-title',()=>{const at=lineStart();retone(lines=>{let n=0;for(const l of lines){n+=l.words.length;if(at<n){l.title=!l.title;break}}})});
+/* The smart version runs on the owner's Claude page; the script is copied on the way there. */
+$('smart').addEventListener('click',()=>{navigator.clipboard?.writeText(script).then(()=>say('نسخت النص. في صفحة Claude اضغط «الصق نصاً» والصقه، ثم «النبرة» و«فرز ذكي».',12000),()=>{})});
+/* A marked script arrives inside the link, after the #. */
+async function receive(){
+  const m=location.hash.match(/^#s=([\w-]+)$/);if(!m)return;
+  history.replaceState(null,'',location.pathname);
+  try{
+    const b=Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    const t=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    if(!t.trim()||t.length>200000)return;
+    if(listening)hush();stop();pdf=null;setScript(t);say('وصل النص المفروز وانحفظ في جهازك.');
+  }catch{say('الرابط ناقص. ارجع لصفحة Claude واضغط «انقله للموقع الرسمي» مرة ثانية.',9000)}
+}
+addEventListener('hashchange',receive);
 on('auto',()=>{s.auto=!s.auto;apply()});
 on('white',()=>{s.white=!s.white;apply()});on('flip',()=>{s.flip=!s.flip;apply()});
 on('set',()=>{const m=$('more');m.hidden=!m.hidden;$('set').setAttribute('aria-expanded',!m.hidden)});
@@ -708,6 +725,7 @@ async function showPages(share=0){
 addEventListener('resize',()=>measure());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(playing||listening))awake()});
 showText(read('prompter-pos',0));
+receive();
 document.fonts?.ready.then(()=>measure());
 requestAnimationFrame(t=>{last=t;frame(t)});
 /* Tells the reader once everything is saved on the device. */
