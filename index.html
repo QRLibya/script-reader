@@ -16,7 +16,7 @@
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:500;font-display:swap;src:url(fonts/arabic-500.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;font-display:swap;src:url(fonts/latin-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+2212}
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;font-display:swap;src:url(fonts/arabic-600.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
-:root{color-scheme:dark;--stage:#000;--ink:#fff;--bar:#1c1b1a;--line:#3b3937;--soft:#b9b4ae;--red:#ff4634;--band:#d3122a}
+:root{color-scheme:dark;--stage:#000;--ink:#fff;--bar:#1c1b1a;--line:#3b3937;--soft:#b9b4ae;--red:#ff4634;--lime:#d2ff00;--band:#d3122a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -29,18 +29,20 @@ body{margin:0;background:var(--stage);color:var(--ink);font:500 16px/1.5 "IBM Pl
 #text p,#copy p{margin:0 0 .3em;white-space:pre-wrap}
 #text p:last-child,#copy p:last-child{margin:0}
 #text .cue,#copy .cue{font-weight:400;font-size:.42em;line-height:0;vertical-align:.25em;opacity:.8}
-#lens{position:absolute;overflow:hidden;border-radius:8px;background:var(--band);color:#fff;pointer-events:none}
+#lens{position:absolute;overflow:hidden;border-radius:8px;background:var(--lime);color:#fff;pointer-events:none}
 #copy{position:absolute;top:0;will-change:transform;overflow-wrap:break-word}
+/* Red hugs each line of words, so the lime shows around it and between the lines. */
+#copy em{font-style:normal;padding-bottom:.1em;background:linear-gradient(var(--band),var(--band)) bottom/100% 87% no-repeat}
 #copy .here{text-decoration:underline 4px;text-underline-offset:.2em}
 #text .here{color:#ff7a70}
 #stage.white #text .here{color:inherit;text-decoration:underline 4px;text-underline-offset:.2em}
 #text canvas{display:block;width:100%;margin-bottom:12px;background:#fff}
 #stage:not(.white) canvas{filter:invert(1)}
-/* The band over scanned pages, made by blending: red behind, letters white. */
+/* The band over scanned pages, made by blending: lime behind, letters black. */
 #mark{position:absolute;inset-inline:0;margin-inline:auto;pointer-events:none;border-radius:8px}
 #mark{mix-blend-mode:difference;background:#fff}
-#tint{position:absolute;inset-inline:0;margin-inline:auto;pointer-events:none;border-radius:8px;mix-blend-mode:screen;background:var(--band)}
-#stage:not(.white) #mark{display:none}
+#tint{position:absolute;inset-inline:0;margin-inline:auto;pointer-events:none;border-radius:8px;mix-blend-mode:multiply;background:var(--lime)}
+#stage.white #mark{display:none}
 #bar{position:fixed;inset-inline:0;bottom:0;background:var(--bar);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));transition:transform .25s,opacity .25s}
 .idle #bar{transform:translateY(100%);opacity:0;visibility:hidden}
 #row,#more{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center;max-width:1240px;margin:auto}
@@ -203,7 +205,7 @@ const wordAt=y=>{let i=0;while(i+1<W.length&&W[i+1].y<=y+s.size*.6)i++;return i}
 function showText(share=0){
   paged=false;W=[];S=[];ptr=null;words=count(script);
   box.replaceChildren(...parse(script).map(l=>{const p=document.createElement('p');p.dir=side(l);fill(p,l);return p}));
-  copy.replaceChildren(...[...box.children].map(c=>c.cloneNode(true)));
+  copy.replaceChildren(...[...box.children].map(c=>{const p=c.cloneNode(true),r=document.createElement('em');r.append(...p.childNodes);p.append(r);return p}));
   copy.querySelectorAll('span').forEach((e,i)=>W[i].c=e);
   apply(share);
 }
