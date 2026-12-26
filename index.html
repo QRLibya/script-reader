@@ -28,6 +28,11 @@ body{margin:0;background:var(--stage);color:var(--ink);font:500 16px/1.5 "IBM Pl
 #text{position:absolute;top:0;inset-inline:0;margin-inline:auto;will-change:transform;overflow-wrap:break-word}
 #text p{margin:0 0 .3em;white-space:pre-wrap}
 #text p:last-child{margin:0}
+#text .up{font-weight:600;font-size:1.18em;line-height:0;color:#ffb84d}
+#text .low{font-weight:400;font-size:.84em;line-height:0;color:#8fb8d8}
+#stage.white .up{color:#b32400}#stage.white .low{color:#4a6a85}
+#text p.title{font-weight:600;text-align:center;text-decoration:underline 3px;text-underline-offset:.3em}
+#stage.toning{cursor:pointer}
 #text .here{color:var(--lime)}
 #stage.white .here{color:inherit;text-decoration:underline 4px;text-underline-offset:.2em}
 #text canvas{display:block;width:100%;margin-bottom:12px;background:#fff}
@@ -39,8 +44,8 @@ body{margin:0;background:var(--stage);color:var(--ink);font:500 16px/1.5 "IBM Pl
 #stage.white #mark{display:none}
 #bar{position:fixed;inset-inline:0;bottom:0;background:var(--bar);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));transition:transform .25s,opacity .25s}
 .idle #bar{transform:translateY(100%);opacity:0;visibility:hidden}
-#row,#more{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center;max-width:1240px;margin:auto}
-#more{padding-bottom:12px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+#row,#more,#tones{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center;max-width:1240px;margin:auto}
+#more,#tones{padding-bottom:12px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 button,label.btn{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 button:hover,label.btn:hover{background:#302e2c}
 button:focus-visible,label.btn:focus-within,textarea:focus-visible,input[type=range]:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -53,6 +58,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 .step span{min-width:84px;text-align:center;line-height:1.25;font-size:14px;color:var(--soft)}
 .step #bindBack,.step #bindPlay{font-size:16px;padding:0 14px}
 .step b{display:block;color:var(--ink);font-size:17px;font-weight:600}
+#tones p{margin:0;color:var(--soft)}#tones b{color:#ffb84d}#tones i{font-style:normal;color:#8fb8d8}
 #more label{display:flex;align-items:center;gap:10px;color:var(--soft)}
 input[type=range]{accent-color:var(--red);width:130px;height:44px}
 #offline{color:var(--lime)}
@@ -64,6 +70,7 @@ input[type=range]{accent-color:var(--red);width:130px;height:44px}
 #edit h1{font-size:20px;margin:0}
 #size{color:var(--soft);flex:1;font-variant-numeric:tabular-nums}
 textarea{flex:1;font-family:inherit;font-weight:400;font-size:24px;line-height:1.8;background:#000;color:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;resize:none}
+#signs{margin:0;color:var(--soft);font-size:15px}
 #tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 #done{background:#fff;color:#000}
 body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
@@ -75,11 +82,16 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
 <div id="stage"><div id="text"></div><div id="mark"></div><div id="tint"></div></div>
 
 <div id="bar">
+  <div id="tones" hidden>
+    <p>اضغط على الكلمة: مرة <b>تعلّي صوتك</b>، ومرتين <i>توطّي</i>، والثالثة عادي.</p>
+    <button id="mark-auto">علّم تلقائياً</button><button id="mark-none">امسح العلامات</button><button id="mark-title">السطر عنوان / عادي</button><button id="mark-done">تم</button>
+  </div>
   <div id="more" hidden>
     <label>عرض النص <input id="width" type="range" min="30" max="100"></label>
     <label>خط القراءة <input id="guide" type="range" min="10" max="70"></label>
     <label>قوة العجلة <input id="wheel" type="range" min="3" max="30"></label>
     <button id="band"></button>
+    <button id="auto" aria-pressed="true">تعليم النبرة تلقائي</button>
     <button id="white" aria-pressed="false">خلفية بيضاء</button>
     <button id="flip" aria-pressed="false">قلب المرآة</button>
     <div class="step"><span>أزرار الريموت</span><button id="bindBack"></button><button id="bindPlay"></button></div>
@@ -88,6 +100,7 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
   </div>
   <div id="row">
     <label class="btn">افتح ملف<input id="file" type="file" accept=".pdf,.docx,.odt,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,text/plain"></label>
+    <button id="tone" aria-pressed="false">النبرة</button>
     <button id="paste">الصق نصاً</button>
     <button id="write">عدّل النص</button>
     <button id="play">ابدأ</button>
@@ -106,15 +119,18 @@ body.drag #stage{outline:6px solid var(--red);outline-offset:-6px}
 <dialog id="edit" aria-labelledby="eh">
   <div id="tools"><h1 id="eh">تعديل النص</h1><span id="size"></span><button id="undo">تراجع عن التعديل</button><button id="clear">امسح الكل</button><button id="done">تم</button></div>
   <textarea id="src" dir="auto" aria-label="نص السكريبت" placeholder="اكتب السكريبت أو الصقه هنا"></textarea>
+  <p id="signs">‏*كلمة* صوت عالٍ، ‏~كلمة~ صوت واطي، وسطر يبدأ بـ # هو عنوان.</p>
 </dialog>
 
 <script>
 {
 const $=i=>document.getElementById(i),stage=$('stage'),box=$('text'),root=document.documentElement;
-const SAMPLE=`هذا نص تجريبي، جرّب عليه الماوس قبل أن تفتح ملفك.
+const SAMPLE=`# كيف تستعمل قارئ السكريبت
+هذا نص تجريبي، جرّب عليه الماوس قبل أن تفتح ملفك.
 حرّك عجلة الماوس لأسفل فيمشي النص، وحرّكها لأعلى فيرجع.
 اضغط بالزر الأيسر ليمشي النص وحده، واضغط مرة ثانية ليتوقف.
 إذا أخطأت، اضغط بالزر الأيمن أو Page Up فترجع إلى بداية الجملة. اضغط مرة أخرى لترجع إلى الجملة التي قبلها.
+الكلمة *الكبيرة البرتقالية* تعلّي فيها صوتك، والكلمة ~الصغيرة الزرقاء~ توطّي فيها. غيّرها من زر «النبرة».
 وإذا شغّلت «تتبّع الصوت» فالنص يمشي مع كلامك، ويرجع وحده عندما تعيد الجملة.
 ضع هذا الجهاز بجانب الكاميرا وعلى مستوى عينيك، واجعل عمود النص ضيقاً حتى لا تتحرك عيناك كثيراً.
 التظليل الفسفوري يبيّن لك السطر الذي تقرؤه الآن.
@@ -122,14 +138,46 @@ const SAMPLE=`هذا نص تجريبي، جرّب عليه الماوس قبل �
 وعندما تكون جاهزاً، افتح ملف PDF أو Word من الأسفل، أو الصق نصك، وابدأ التصوير.`;
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const s={wpm:110,size:innerWidth<700?38:64,zoom:100,width:70,guide:32,wheel:10,white:false,flip:false,voice:false,band:2,keyBack:'',keyPlay:'',...read('prompter-settings',{})};
+const s={wpm:110,size:innerWidth<700?38:64,zoom:100,width:70,guide:32,wheel:10,white:false,flip:false,voice:false,band:2,auto:true,keyBack:'',keyPlay:'',...read('prompter-settings',{})};
 const MOST=30; /* a whole book does not fit in a tablet's memory */
 let script=read('prompter-script',null)??SAMPLE,pdf=null,paged=false,words=1;
 let pos=0,want=0,max=1,playing=false,last=0,drawn=-1,hideAt=0,lock=null,hold=0,ptr=null;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 function say(t,ms=6000){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(say.t);if(ms)say.t=setTimeout(()=>$('msg').hidden=true,ms)}
-function count(t){return Math.max(1,(t.match(/\S+/g)||[]).length)}
+/* The script is plain text with three signs: *loud*, ~soft~, and "# " before a title. */
+const tokens=t=>[...t.matchAll(/^[ \t]*#+[ \t]+|\S+/gm)].filter(m=>!/^[ \t]*#+[ \t]+$/.test(m[0]));
+const count=t=>Math.max(1,tokens(t).length);
+function parse(t){
+  return t.split(/\n+/).filter(l=>l.trim()).map(l=>{
+    const title=/^\s*#+\s+\S/.test(l);
+    l=l.replace(title?/^\s*#+\s+/:/^\s+/,'').trim();
+    if(!/^\S*\*\S*$/.test(l)||/^\*.+\*$/.test(l))l=l.replace(/\*\*+/g,'*');
+    const letter=c=>/[\p{L}\p{N}]/u.test(c||''),sign=i=>/[*~]/.test(l[i])&&!(letter(l[i-1])&&letter(l[i+1]))&&!(/\s/.test(l[i-1]||' ')&&/\s/.test(l[i+1]||' '));
+    const live={'*':0,'~':0};for(let i=0;i<l.length;i++)if(sign(i))live[l[i]]++;
+    for(const c in live)live[c]=live[c]%2===0;
+    let on='',words=[],w='',tone='';
+    const end=()=>{if(w)words.push({t:w,tone});w='';tone=on};
+    for(let i=0;i<l.length;i++){
+      const c=l[i];
+      if(/\s/.test(c)){end();continue}
+      if(live[c]&&sign(i)&&(on===c?/\S/.test(l[i-1]||' '):!on&&/\S/.test(l[i+1]||' '))){
+        on=on===c?'':c;if(on&&!/[\p{L}\p{N}]/u.test(w))tone=on;
+        if(!w&&!on&&words.length&&/\s/.test(l[i+1]||' ')&&/\s/.test(l[i-1]))words[words.length-1].t+=c;
+        continue;
+      }
+      if(!w)tone=on;
+      w+=c;
+    }
+    end();
+    return{title,words};
+  }).filter(l=>l.words.length);
+}
+const write=lines=>lines.map(({title,words})=>{
+  let o=title?'# ':'';
+  words.forEach((w,i)=>{const a=words[i-1]?.tone||'',b=words[i+1]?.tone||'';o+=(i?' ':'')+(w.tone&&a!==w.tone?w.tone:'')+w.t+(w.tone&&b!==w.tone?w.tone:'')});
+  return o;
+}).join('\n');
 
 /* Layout: position is kept as a share of the script, so resizing never loses the reader's place. */
 function measure(share=pos/max){
@@ -151,9 +199,9 @@ function apply(share){
   $('band').textContent='التظليل: '+['بدون','سطر','سطرين'][s.band];
   $('wpm').textContent=s.wpm;$('px').textContent=paged?s.zoom+'%':s.size;
   for(const k of['width','guide','wheel'])$(k).value=s[k];
-  for(const k of['white','flip'])$(k).setAttribute('aria-pressed',s[k]);
+  for(const k of['white','flip','auto'])$(k).setAttribute('aria-pressed',s[k]);
   $('width').disabled=paged;
-  label();$('voice').setAttribute('aria-pressed',s.voice);$('voice').disabled=paged;
+  label();$('voice').setAttribute('aria-pressed',s.voice);$('voice').disabled=$('tone').disabled=paged;
   $('pages').hidden=!pdf;$('pages').setAttribute('aria-pressed',paged);
   measure(share);keep('prompter-settings',s);
 }
@@ -162,18 +210,46 @@ let W=[],S=[];
 const norm=w=>w.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[^\p{L}\p{N}]/gu,'');
 function fill(p,line){
   let fresh=true;
-  line.split(/(\s+)/).forEach(t=>{
-    if(!t.trim())return p.append(t);
-    const e=document.createElement('span');e.textContent=t;p.append(e);
+  p.classList.toggle('title',line.title);
+  line.words.forEach((x,i)=>{
+    if(i)p.append(' ');
+    const e=document.createElement('span'),t=x.t;e.textContent=t;e.className={'*':'up','~':'low'}[x.tone]||'';p.append(e);
     if(fresh)S.push(W.length);
     W.push({e,n:norm(t),s:S.length-1,y:0});
     fresh=/[.!?؟؛…][)"'»”]*$/.test(t)&&!/^\d+[.]$/.test(t);
   });
 }
+/* First guess at title and tone, by simple rules that need no internet. */
+const set=t=>new Set(t.split(' ').map(norm));
+const LOUD=set('هل كيف لماذا ليش علاش شنو متى وين أين أهم أكبر أعظم أخطر أفضل أقوى أسوأ أغرب أكثر أول آخر فقط أبدا مستحيل ممنوع لازم انتبه انتبهوا احذر ركز المفاجأة الحقيقة السر السبب لا تنسوا مليون مليار ألف'),SOFT=set('طبعا مثلا تقريبا ربما يمكن يعني بالمناسبة عموما غالبا');
+LOUD.delete('لا');
+const HEAD=/^(المشهد|مشهد|الفصل|فصل|المقدمة|مقدمة|الخاتمة|خاتمة|العنوان|عنوان|الحلقة|الجزء|القسم|الفقرة)(?=$|[\s:،.])/;
+function guess(t){
+  const lines=parse(t);
+  lines.forEach((l,k)=>{
+    const text=l.words.map(w=>w.t).join(' '),n=l.words.length,open=!/[.،,؛!…]$/.test(text);
+    l.title=n<=10&&open&&lines.length>1&&(k===0?!/^(السلام|مرحبا|أهلا|اهلا)/.test(text):HEAD.test(text));
+    let last=-9,inside='';
+    l.words.forEach((w,i)=>{
+      w.tone='';if(l.title)return;
+      const x=norm(w.t),bare=x.replace(/^[وف](?=.{3})/,''),has=m=>m.has(x)||m.has(bare);
+      if(/^[(\[]/.test(w.t))inside='~';else if(/^[«"“]/.test(w.t)&&!inside)inside='*';
+      if(inside){w.tone=inside;if(inside==='*')last=i;if((inside==='~'?/[)\]]/:/[»"”]\S?$/).test(w.t.slice(1)))inside='';return}
+      if(has(SOFT)){w.tone='~';return}
+      const strong=/\d/.test(x)||/[!؟?]$/.test(w.t);
+      if((strong&&i-last>1)||(has(LOUD)&&i-last>3)){w.tone='*';last=i}
+    });
+    /* A bracket or quote that never closes marks nothing. */
+    if(inside)l.words.forEach(w=>{if(w.tone===inside)w.tone=''});
+  });
+  return write(lines);
+}
+const marked=t=>parse(t).some(l=>l.title||l.words.some(w=>w.tone));
+const fresh=t=>setScript(s.auto&&!marked(t)?guess(t):t);
 const wordAt=y=>{let i=0;while(i+1<W.length&&W[i+1].y<=y+s.size*.6)i++;return i};
 function showText(share=0){
   paged=false;W=[];S=[];ptr=null;words=count(script);
-  box.replaceChildren(...script.split(/\n+/).filter(l=>l.trim()).map(l=>{const p=document.createElement('p');p.dir='auto';fill(p,l.trim());return p}));
+  box.replaceChildren(...parse(script).map(l=>{const p=document.createElement('p');p.dir='auto';fill(p,l);return p}));
   apply(share);
 }
 
@@ -197,7 +273,7 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch{}}
-function start(){if(want>=max-1){want=pos=0}playing=true;hideAt=performance.now()+700;$('play').textContent='أوقف';awake()}
+function start(){tones(false);if(want>=max-1){want=pos=0}playing=true;hideAt=performance.now()+700;$('play').textContent='أوقف';awake()}
 function stop(){playing=false;$('play').textContent='ابدأ';savePos()}
 function toggle(){if(listening)hush();else if(s.voice&&!paged)listen();else playing?stop():start()}
 function savePos(){if(!paged)keep('prompter-pos',want/max)}
@@ -277,7 +353,7 @@ function listen(){
   };
   /* The browser ends a session after a silence, so it is opened again. */
   rec.onend=()=>{if(mine===rec&&listening)setTimeout(()=>{if(mine===rec&&listening){skip=0;try{mine.start()}catch{}}},200)};
-  if(playing)stop();
+  if(playing)stop();tones(false);
   skip=0;listening=true;ptr=wordAt(want);hideAt=performance.now()+1500;$('play').textContent='أوقف';awake();
   try{rec.start()}catch{hush()}
 }
@@ -303,7 +379,7 @@ stage.addEventListener('pointermove',e=>{
   if(Math.abs(d)>8)grab.moved=true;
   if(grab.moved){want=clamp(grab.from+d,0,max);if(playing)stop();ptr=null}
 });
-stage.addEventListener('pointerup',e=>{if(!grab||e.button)return;const m=grab.moved;grab=null;if(m)savePos();else{if(e.pointerType!=='mouse'&&(playing||listening))wake();toggle()}});
+stage.addEventListener('pointerup',e=>{if(!grab||e.button)return;const m=grab.moved;grab=null;if(m)savePos();else{if(e.pointerType!=='mouse'&&(playing||listening))wake();toning?tapWord(e):toggle()}});
 stage.addEventListener('pointercancel',()=>grab=null);
 stage.addEventListener('contextmenu',e=>{e.preventDefault();if(e.pointerType!=='touch')return back();
   /* A long press edits the word under the finger. */
@@ -342,6 +418,26 @@ on('play',toggle);on('again',back);on('top',()=>{if(listening)hush();stop();go(0
 on('voice',()=>{if(listening)hush();stop();s.voice=!s.voice;apply();if(s.voice)listen()});
 on('slow',()=>faster(-10));on('fast',()=>faster(10));on('small',()=>bigger(-1));on('big',()=>bigger(1));
 on('band',()=>{s.band=(s.band+2)%3;apply()});
+/* Tone mode: a tap on a word changes it instead of starting the scroll. */
+let toning=false;
+function tones(open){
+  if(open){if(listening)hush();stop();$('more').hidden=true;$('set').setAttribute('aria-expanded',false)}
+  toning=open;$('tones').hidden=!open;stage.classList.toggle('toning',open);$('tone').setAttribute('aria-pressed',open);
+}
+function retone(f){
+  const at=ptr??lineStart(),y=want-(W[at]?.y??0),lines=parse(script);f(lines);
+  setScript(write(lines));if(W[at])pos=want=clamp(W[at].y+y,0,max);savePos();
+}
+const whole=lines=>lines.flatMap(l=>l.words);
+function tapWord(e){
+  const i=W.findIndex(w=>w.e===document.elementFromPoint(e.clientX,e.clientY));
+  if(i>=0)retone(lines=>{const w=whole(lines)[i];w.tone={'':'*','*':'~','~':''}[w.tone]});
+}
+on('tone',()=>tones(!toning));on('mark-done',()=>tones(false));
+on('mark-auto',()=>{retone(lines=>{const g=parse(guess(write(lines.map(l=>({title:false,words:l.words.map(w=>({t:w.t,tone:''}))})))));lines.splice(0,lines.length,...g)});say('تم التعليم. صحّح أي كلمة بالضغط عليها.')});
+on('mark-none',()=>retone(lines=>lines.forEach(l=>{l.title=false;l.words.forEach(w=>w.tone='')})));
+on('mark-title',()=>{const at=lineStart();retone(lines=>{let n=0;for(const l of lines){n+=l.words.length;if(at<n){l.title=!l.title;break}}})});
+on('auto',()=>{s.auto=!s.auto;apply()});
 on('white',()=>{s.white=!s.white;apply()});on('flip',()=>{s.flip=!s.flip;apply()});
 on('set',()=>{const m=$('more');m.hidden=!m.hidden;$('set').setAttribute('aria-expanded',!m.hidden)});
 on('pages',()=>{if(listening)hush();paged?showText(pos/max):showPages(pos/max)});
@@ -354,14 +450,14 @@ on('full',async()=>{
 document.addEventListener('fullscreenchange',()=>$('full').textContent=document.fullscreenElement?'خروج من ملء الشاشة':'ملء الشاشة');
 for(const k of['width','guide','wheel'])$(k).addEventListener('input',()=>{s[k]=+$(k).value;apply()});
 /* Editing saves by itself, and the reader stays at the same words afterwards. */
-let before='',beforeAt=0;
-const list=t=>t.match(/\S+/g)||[];
+let before='',beforeAt=0,pasted=false;
+const list=t=>tokens(t).map(m=>m[0]);
 function size(){const n=list($('src').value).length,sec=Math.round(n/s.wpm*60);$('size').textContent=`${n} كلمة، حوالي ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')} دقيقة`}
-const lineStart=()=>{const y=W[wordAt(want)]?.y;return Math.max(0,W.findIndex(w=>Math.abs(w.y-y)<4))};
+const lineStart=()=>{const y=W[wordAt(want)]?.y;return Math.max(0,W.findIndex(w=>Math.abs(w.y-y)<s.size*.3))};
 function edit(at=paged?0:ptr??lineStart()){
   if(listening)hush();stop();
   const box=$('src');before=script;beforeAt=at;
-  let from=0,n=0;for(const m of script.matchAll(/\S+/g)){if(n++===at){from=m.index;break}}
+  let from=0,n=0;for(const m of tokens(script)){if(n++===at){from=m.index;break}}
   $('edit').showModal();
   box.value=script.slice(0,from);box.scrollTop=0;const down=from?box.scrollHeight:0;
   box.value=script;size();box.focus();box.setSelectionRange(from,from);
@@ -381,18 +477,18 @@ function store(){
   setScript(t);if(W[at])pos=want=clamp(W[at].y,0,max);savePos();
 }
 $('src').addEventListener('input',()=>{size();clearTimeout(store.t);store.t=setTimeout(store,400)});
-$('edit').addEventListener('close',store);
+$('edit').addEventListener('close',()=>{store();if(pasted&&script!==before&&script===$('src').value)fresh(script);pasted=false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('edit').open)store()});
 on('write',()=>edit());
 /* New text: taken from the clipboard where the browser allows it, otherwise pasted by hand. */
 on('paste',async()=>{
   let ready=null;try{ready=navigator.clipboard.readText()}catch{}
-  edit(0);$('src').value='';size();
+  edit(0);pasted=true;$('src').value='';size();
   const t=await Promise.resolve(ready).catch(()=>'');
   if(t?.trim()&&$('edit').open&&!$('src').value){$('src').value=t;beforeAt=0;size();store();$('src').setSelectionRange(0,0);$('src').scrollTop=0}
 });
-addEventListener('paste',e=>{const t=e.clipboardData?.getData('text');if($('edit').open||!t?.trim())return;if(listening)hush();stop();setScript(t);say('تم لصق النص. اضغط عليه ليبدأ.')});
-on('undo',()=>{$('src').value=before;size();store();$('src').focus()});
+addEventListener('paste',e=>{const t=e.clipboardData?.getData('text');if($('edit').open||!t?.trim())return;if(listening)hush();stop();fresh(t);say('تم لصق النص. اضغط عليه ليبدأ.')});
+on('undo',()=>{pasted=false;$('src').value=before;size();store();$('src').focus()});
 on('clear',()=>{$('src').value='';size();$('src').focus()});
 on('done',()=>$('edit').close());
 function setScript(t,share=0){script=t;keep('prompter-script',t);showText(share);savePos()}
@@ -449,7 +545,7 @@ async function open(f){
       else if(f.type.startsWith('text/')||/^(txt|md)$/.test(kind))t=plain(await f.arrayBuffer());
       else return say('هذا النوع غير مدعوم. افتح ملف PDF أو Word أو TXT، أو الصق النص.',9000);
       if(!t.trim())return say('الملف فارغ أو لا يحتوي على نص.');
-      pdf=null;setScript(t);return say('تم فتح الملف. اضغط على النص ليبدأ.');
+      pdf=null;fresh(t);return say('تم فتح الملف. اضغط على النص ليبدأ.');
     }
     say('جاري فتح الملف…',0);
     const lib=await import('./pdf.min.js');
@@ -465,7 +561,7 @@ async function open(f){
     pdf=doc;
     const t=out.join('\n');
     if(count(t)<3*Math.min(3,doc.numPages)){await showPages(0);say('الملف صور بلا نص، فعرضته صفحات كما هي.')}
-    else{setScript(t);say('تم فتح الملف. اضغط على النص ليبدأ.')}
+    else{fresh(t);say('تم فتح الملف. اضغط على النص ليبدأ.')}
   }catch(e){
     console.error(e);
     say(e?.name==='PasswordException'?'الملف محمي بكلمة سر. احفظ نسخة بدون كلمة سر ثم افتحها.':'تعذر فتح الملف. جرّب ملفاً آخر أو الصق النص من «عدّل النص».',9000);
